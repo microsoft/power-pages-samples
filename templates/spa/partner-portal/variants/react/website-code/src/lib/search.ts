@@ -5,8 +5,8 @@ import { can, customerAccounts, customerContacts, distributedOpportunities, mana
 import { formatCurrency, formatDate, fullName, todayIso } from './format'
 
 /**
- * Global search model shared by the mock index (this file) and the live `global-search` / `assistant`
- * server logic, which return records in this same shape. Pages and FAQs are always searched client-side.
+ * Global search model shared by the mock index (this file) and the live `global-search`
+ * server logic, which returns records in this same shape. Pages and FAQs are always searched client-side.
  */
 export type SearchType = 'opp' | 'account' | 'contact' | 'partner' | 'page'
 

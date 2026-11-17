@@ -103,6 +103,9 @@
           "publishChanges": true
         }
       ],
+      "prerequisiteApplications": [
+        "PowerPages_PartnerPortal_V2"
+      ],
       "variants": {
         "react": {}
       }

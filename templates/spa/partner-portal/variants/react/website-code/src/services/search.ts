@@ -3,7 +3,7 @@ import { PARTNER_ROLES, type Session } from '../lib/access'
 import { faqAnswer, mockAnswer, type AssistantAnswer } from '../lib/assistant'
 import { pageIndex, rankItems, recordIndex, TYPE_ORDER, type SearchHit, type SearchItem } from '../lib/search'
 import { isLive } from './config'
-import { serverLogic, serverLogicPost } from './http'
+import { serverLogic } from './http'
 
 /** Simulated request time in mock mode so the loading state matches live behaviour. */
 const MOCK_LATENCY_MS = 250
@@ -120,17 +120,13 @@ export async function searchAll(query: string, ctx: SearchContext, signal?: Abor
 }
 
 /**
- * Partner assistant. Program questions are answered from static FAQ content; record questions go to the
- * `assistant` server logic (live) or the mock engine over the scoped seed index.
+ * Mock-mode Partner assistant. Program questions are answered from static FAQ content; record questions use the
+ * mock engine over the scoped seed index. Live sites use the Copilot Studio agent instead.
  */
 export async function askAssistant(message: string, ctx: SearchContext, signal?: AbortSignal): Promise<AssistantAnswer> {
   signal?.throwIfAborted()
   const faq = faqAnswer(message, ctx.session.role)
   if (faq) return faq
-  if (isLive() && PARTNER_ROLES.includes(ctx.session.role)) {
-    const res = await serverLogicPost<AssistantAnswer & { status?: string; message?: string }>('assistant', { message }, signal)
-    return { intent: res.intent, blocks: res.blocks ?? [], citations: res.citations ?? [], followUps: res.followUps ?? [] }
-  }
   await wait(MOCK_LATENCY_MS * 2, signal)
   return mockAnswer(message, recordIndex(ctx.db, ctx.session), ctx.session.role)
 }

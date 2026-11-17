@@ -5,7 +5,6 @@ import { endpoints, ID, keys, opportunityFields, row, runEndpoint, wrap } from '
 
 const writes = ['contact-actions', 'customer-account-create', 'opportunity-create']
 const isWrite = call => call.method === 'CreateRecord' || call.method === 'UpdateRecord'
-const answerText = result => JSON.stringify(result.blocks)
 
 for (const name of endpoints) {
   test(`${name}: accepts documented wrapper and raw read shapes`, () => {
@@ -141,7 +140,6 @@ const paged = [
   ['opportunity-workspace', 'adx_dealregistrationrequests', 'registrations', { id: ID.record }],
   ['customer-account-workspace', 'contacts', 'contacts', { id: ID.customer }],
   ['partner-team', 'contacts', 'contacts', {}],
-  ['assistant', 'opportunities', null, {}],
 ]
 for (const [name, set, output, query] of paged) {
   test(`${name}: follows encoded continuation without rewriting it`, () => {
@@ -162,8 +160,7 @@ for (const [name, set, output, query] of paged) {
     assert.equal(reads.length, 2)
     assert.match(reads[0].query, new RegExp(`\\$orderby=[^&]*${keys[set]}`))
     assert.equal(reads[1].query, continuation)
-    if (output) assert.equal(result[output].length, 2)
-    else assert.match(answerText(result), /(?<!CA)\$20/)
+    assert.equal(result[output].length, 2)
   })
   test(`${name}: rejects missing collections, cycles, wrong targets and incomplete expansions`, () => {
     for (const body of [
@@ -312,55 +309,6 @@ test('team comments require membership; Admin name substring does not grant invi
       call => call.method === 'RetrieveMultipleRecords',
     ),
   )
-})
-
-test('assistant totals cover over 100 opportunities but keep answer payload bounded', () => {
-  const { result, calls } = runEndpoint('assistant', {
-    respond: call =>
-      call.set === 'opportunities'
-        ? wrap({
-            value: Array.from({ length: call.query.includes('skiptoken') ? 1 : 100 }, (_, i) =>
-              row('opportunities', `opportunity-${call.query.includes('skiptoken') ? 100 : i}`),
-            ),
-            ...(!call.query.includes('skiptoken') ? { '@odata.nextLink': 'opportunities?$skiptoken=last' } : {}),
-          })
-        : undefined,
-  })
-  assert.equal(result.status, 'success')
-  assert.match(answerText(result), /(?<!CA)\$1,010/)
-  assert.match(answerText(result), /101 opportunit/)
-  assert.equal(result.citations.length, 20)
-  assert.ok(!calls.some(call => call.query?.includes('$top=100')))
-})
-
-test('assistant does not fall back on authentication, permission, throttling or service failures', () => {
-  for (const status of [401, 403, 429, 503]) {
-    const { result, calls } = runEndpoint('assistant', {
-      body: { message: 'Summarize Sample' },
-      respond: call => (call.set === 'opportunities' ? { StatusCode: status, Body: '' } : undefined),
-    })
-    assert.equal(result.status, 'error')
-    assert.equal(calls.filter(call => call.set === 'opportunities').length, 1)
-  }
-})
-
-test('assistant explicitly discloses unsupported-query fallback limits', () => {
-  const { result, calls } = runEndpoint('assistant', {
-    body: { message: 'Summarize Sample' },
-    respond: call => (call.set === 'opportunities' && decodeURIComponent(call.query).includes('contains(') ? { StatusCode: 400, Body: '' } : undefined),
-  })
-  assert.equal(result.status, 'success')
-  assert.match(answerText(result), /500 accessible candidates/)
-  assert.match(answerText(result), /not an exhaustive search/)
-  assert.equal(calls.filter(call => call.set === 'opportunities').length, 2)
-})
-
-test('assistant rejects invalid questions instead of coercing or truncating them', () => {
-  for (const body of [null, [], { message: 42 }, { message: ' ' }, { message: 'x'.repeat(501) }]) {
-    const { result, calls } = runEndpoint('assistant', { body })
-    assert.equal(result.status, 'error')
-    assert.equal(calls.length, 0)
-  }
 })
 
 // Products and comments inherit many-to-many opportunity permissions; portal OData reads of such chains fail, so

@@ -133,6 +133,15 @@
               "$ref": "#/$defs/solutionPublication"
             }
           },
+          "prerequisiteApplications": {
+            "description": "SPA templates only. Ordered PAC application unique names installed with `pac application install --application-name <name>` before supporting solutions are imported. Names must be unique case-insensitively.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            }
+          },
           "variants": {
             "description": "Downloadable framework variants for repository-artifact templates. Not valid for Create Website API templates.",
             "type": "object",
@@ -197,6 +206,7 @@
         "requiredDataverseLanguages": false,
         "seedDataPath": false,
         "solutions": false,
+        "prerequisiteApplications": false,
         "variants": false
       }
     },

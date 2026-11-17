@@ -126,6 +126,32 @@ test("rejects invalid Dataverse solution unique names in publication metadata", 
   );
 });
 
+test("validates SPA prerequisite application names", () => {
+  for (const prerequisiteApplications of [["PowerPages_PartnerPortal_V2", "Another_Application"], []]) {
+    const result = validateTemplates({ root: createTemplateRoot({ familyExtras: { prerequisiteApplications } }) });
+    assert.deepEqual(result.errors, []);
+  }
+
+  for (const [prerequisiteApplications, expected] of [
+    ["PowerPages_PartnerPortal_V2", "prerequisiteApplications must be array"],
+    [["bad name"], "does not match ^[A-Za-z_][A-Za-z0-9_]*$"],
+    [["valid;command"], "does not match ^[A-Za-z_][A-Za-z0-9_]*$"],
+    [["App", "app"], 'declares duplicate prerequisite application "app"']
+  ]) {
+    const result = validateTemplates({ root: createTemplateRoot({ familyExtras: { prerequisiteApplications } }) });
+    assert(result.errors.some((error) => error.includes(expected)), result.errors.join("\n"));
+  }
+
+  const nonSpa = validateTemplates({
+    root: createTemplateRoot({
+      kind: "non-spa",
+      framework: "none",
+      familyExtras: { prerequisiteApplications: ["PowerPages_PartnerPortal_V2"] }
+    })
+  });
+  assert(nonSpa.errors.some((error) => error.includes("prerequisiteApplications is supported only for SPA templates")));
+});
+
 test("requires the derived website-code directory for every template kind", () => {
   for (const fixture of [
     { kind: "spa", framework: "react" },

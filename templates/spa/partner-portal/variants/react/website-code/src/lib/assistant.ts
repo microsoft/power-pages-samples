@@ -5,8 +5,8 @@ import { formatCurrency, formatDate } from './format'
 import { daysFromToday, rankItems, type SearchItem } from './search'
 
 /**
- * Partner assistant answer model. The live `assistant` server logic returns this shape; mock mode and
- * program FAQ answers build it client-side. Answers are structured (no HTML) and cite records by index.
+ * Mock-mode Partner assistant answer model; mock and program FAQ answers build it client-side.
+ * Answers are structured (no HTML) and cite records by index.
  */
 export interface AnswerPart {
   text: string
@@ -76,7 +76,7 @@ export function faqAnswer(message: string, role: Role): AssistantAnswer | null {
   }
 }
 
-/** Mock-mode assistant over the session-scoped index (mirrors the `assistant` server logic intents). */
+/** Mock-mode assistant over the session-scoped index. */
 export function mockAnswer(message: string, index: SearchItem[], role: Role): AssistantAnswer {
   const citations: SearchItem[] = []
   const cite = (item: SearchItem): AnswerPart => {

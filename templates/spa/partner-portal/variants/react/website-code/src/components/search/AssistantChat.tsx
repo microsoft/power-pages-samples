@@ -48,6 +48,7 @@ import { itemPath, type SearchItem } from '../../lib/search'
 import { useRoutePreload } from '../../hooks/useRoutePreload'
 import { useAssistantReply, type ChatTurn } from '../../hooks/useAssistantReply'
 import { ChatFullScreenMotion, ChatWindowMotion, M3_DURATION, M3_EASING } from '../../lib/motion'
+import { PartnerBotAssistant } from './PartnerBotAssistant'
 
 export type { ChatTurn } from '../../hooks/useAssistantReply'
 
@@ -486,8 +487,23 @@ export type ChatMode = 'closed' | 'full' | 'panel'
  * Close never discards the conversation; New chat does.
  * Links in the answer open their page and dock a full-screen chat into the floating window, so the conversation
  * is never lost. The thread lives in the parent; a trailing user turn without a reply is answered on open.
+ * Live sites use the Copilot Studio agent; mock mode answers locally from the seed data.
  */
 export function AssistantChat({
+  ...props
+}: {
+  mode: ChatMode
+  onModeChange: (mode: ChatMode) => void
+  turns: ChatTurn[]
+  setTurns: (fn: (t: ChatTurn[]) => ChatTurn[]) => void
+  onBack: () => void
+  onOpenItem: (item: SearchItem) => void
+}) {
+  const { mode, session } = useApp()
+  return mode === 'live' ? <PartnerBotAssistant key={`${session.role}:${session.contact?.id ?? ''}`} {...props} /> : <MockAssistantChat {...props} />
+}
+
+function MockAssistantChat({
   mode,
   onModeChange,
   turns,

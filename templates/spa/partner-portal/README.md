@@ -33,6 +33,7 @@ The supported partner roles are Partner Admin, Partner Manager, and Partner Sell
 - Install the [Power Platform CLI](https://learn.microsoft.com/power-platform/developer/cli/introduction) and Node.js/npm.
 - English (LCID 1033) installed in the target Dataverse environment.
 - Standard Power Pages solutions and the enhanced data model.
+- The `PowerPages_PartnerPortal_V2` application, declared in the catalog's `prerequisiteApplications`. Install it as described below.
 - The Partner Portal managed dependencies `MicrosoftPartnerPipeline` and `MicrosoftPartnerPipeline_V2`, plus the Dynamics 365 Sales/Product Management components used by opportunities and deal registrations. These are separate prerequisites, not supplied by installing standard Power Pages alone. Do not copy their tables into the supporting solution.
 - Permission to import solutions and upload Power Pages code sites.
 - In Power Pages Admin Center, allow `*.js` files by removing that extension from **Blocked Attachments**.
@@ -44,6 +45,19 @@ Sign in to the target environment:
 ```bash
 pac auth create --url https://YOUR-ENVIRONMENT.crm.dynamics.com
 ```
+
+### Install the prerequisite application
+
+Install the application before importing the supporting solution. This installs or updates it in the selected environment and may take several minutes:
+
+```bash
+pac application install --application-name "PowerPages_PartnerPortal_V2"
+pac application list --installState Installed
+```
+
+Continue only after `PowerPages_PartnerPortal_V2` is listed as installed.
+
+### Import the solution
 
 The catalog marks `SPAPartnerPortalSite` with `"publishChanges": true`.
 Import it with `--publish-changes`; that publication step can include other pending customizations in the target environment.
@@ -90,7 +104,8 @@ The UI is not an authorization boundary: review table permissions and Server Log
 
 1. Configure the target environment's `OnlineDomains` site setting.
 2. If enabling invitation flows, register the imported invitation flow as a Power Pages cloud-flow consumer and grant only the intended site roles access. Set `VITE_FLOW_SEND_INVITATION=<target-environment-cloud-flow-consumer-id>` in a local, untracked `.env.production`. This is the consumer ID used by `/_api/cloudflow/v1.0/trigger/<id>`, not a connection ID. Do not commit `.env.production` or credentials.
-3. Build and upload the site:
+3. The live Partner assistant is a Copilot Studio agent, which this template does not include. In the target environment, publish the agent and enable its web channel. Then add `VITE_BOT_SCHEMA_NAME=<agent schema name>` to the same untracked `.env.production`. Without it, the assistant opens with a configuration error. See the [website-code README](variants/react/website-code/README.md) for its sign-in behavior.
+4. Build and upload the site:
 
    ```bash
    cd templates/spa/partner-portal/variants/react/website-code
@@ -99,13 +114,14 @@ The UI is not an authorization boundary: review table permissions and Server Log
    pac pages upload-code-site --rootPath .
    ```
 
-4. Review the shipped web roles, table permissions, Web API settings, and server-logic access in the target environment before granting users access.
-5. After uploading the site, confirm that the role synchronization flow's four role IDs match this site's Partner Admin, Partner Manager, Partner Seller, and Non-Partner Portal User roles. The shipped values match the checked-in site metadata; map them if target IDs differ. Verify the environment URL and Dataverse connection, then enable and test the two flows. Never enable synchronization against another site's role IDs.
+5. Review the shipped web roles, table permissions, Web API settings, and server-logic access in the target environment before granting users access.
+6. After uploading the site, confirm that the role synchronization flow's four role IDs match this site's Partner Admin, Partner Manager, Partner Seller, and Non-Partner Portal User roles. The shipped values match the checked-in site metadata; map them if target IDs differ. Verify the environment URL and Dataverse connection, then enable and test the two flows. Never enable synchronization against another site's role IDs.
 
 ## Existing installations
 
 Importing an unmanaged solution update does not delete components removed from its source.
 The obsolete **PRM - Opportunity action** cloud flow is replaced by the site's `opportunity-action` Server Logic; verify there are no external callers before retiring an existing copy.
+The live Partner assistant now uses a Copilot Studio agent, and the `assistant` Server Logic was removed from the site. An upload may not delete an existing `assistant` Server Logic record. Remove it in the target site after confirming nothing else calls it.
 The unused `cr798_declinedon` and `cr798_declinereason` opportunity columns are not required by the retained portal. Do not delete existing columns or their data without checking other solutions and automation.
 Keep existing site/component IDs when updating a deployed site, and review target flow bindings again before re-enabling automation.
 The name **Partner Portal (Enhanced)** is the display name for new installations; the catalog ID remains `partner-portal`.

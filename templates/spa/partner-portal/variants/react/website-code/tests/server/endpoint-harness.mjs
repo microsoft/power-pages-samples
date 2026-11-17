@@ -25,13 +25,12 @@ export const endpoints = [
   'opportunity-workspace',
   'customer-account-workspace',
   'partner-team',
-  'assistant',
   'global-search',
   'contact-actions',
   'customer-account-create',
   'opportunity-create',
 ]
-const posts = new Set(['assistant', 'contact-actions', 'customer-account-create', 'opportunity-create'])
+const posts = new Set(['contact-actions', 'customer-account-create', 'opportunity-create'])
 const scripts = new Map(
   endpoints.map(name => [
     name,
@@ -69,13 +68,11 @@ export function runEndpoint(name, options = {}) {
   const logs = []
   const body =
     options.body === undefined
-      ? name === 'assistant'
-        ? { message: 'Show my open pipeline' }
-        : name === 'contact-actions'
-          ? { action: 'create', fields: { lastname: 'Chen' }, parentAccountId: ID.partner }
-          : name === 'opportunity-create'
-            ? { fields: opportunityFields }
-            : { fields: { name: 'New account' } }
+      ? name === 'contact-actions'
+        ? { action: 'create', fields: { lastname: 'Chen' }, parentAccountId: ID.partner }
+        : name === 'opportunity-create'
+          ? { fields: opportunityFields }
+          : { fields: { name: 'New account' } }
       : options.body
   const query =
     options.query ?? (name === 'contact-directory' ? { scope: 'accounts' } : name === 'global-search' ? { q: 'Sample', types: 'opp' } : { id: ID.record })
