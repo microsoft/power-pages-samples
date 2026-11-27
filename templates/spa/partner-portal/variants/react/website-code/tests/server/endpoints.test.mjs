@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { endpoints, ID, keys, opportunityFields, row, runEndpoint, wrap } from './endpoint-harness.mjs'
 
-const writes = ['contact-actions', 'customer-account-create', 'opportunity-create']
+const writes = ['contact-actions', 'customer-account-create', 'opportunity-create', 'portal-comment-create']
 const isWrite = call => call.method === 'CreateRecord' || call.method === 'UpdateRecord'
 
 for (const name of endpoints) {
@@ -56,7 +56,7 @@ for (const name of writes) {
     }
   })
   test(`${name}: recognizes create IDs in mixed-case headers and response records`, () => {
-    const key = name === 'contact-actions' ? 'contactid' : name === 'opportunity-create' ? 'opportunityid' : 'accountid'
+    const key = name === 'contact-actions' ? 'contactid' : name === 'opportunity-create' ? 'opportunityid' : name === 'portal-comment-create' ? 'activityid' : 'accountid'
     for (const response of [
       { StatusCode: 204, Body: '', Headers: { EnTiTyId: ID.record } },
       { StatusCode: 204, Body: null, Headers: { 'oDaTa-EnTiTyId': `https://example.test/records(${ID.record})` } },
@@ -129,6 +129,48 @@ test('write authorization: preserve seller/manager and managed-account boundarie
   ]) {
     const { result, calls } = runEndpoint(name, options)
     assert.equal(result.status, 'error', name)
+    assert.equal(calls.filter(isWrite).length, 0)
+  }
+})
+
+test('portal comments: derive sender from the authenticated contact and create note and sender together', () => {
+  for (const [regardingType, set, nav] of [
+    ['opportunity', 'opportunities', 'regardingobjectid_opportunity_adx_portalcomment'],
+    ['contact', 'contacts', 'regardingobjectid_contact_adx_portalcomment'],
+    ['account', 'accounts', 'regardingobjectid_account_adx_portalcomment'],
+  ]) {
+    const { result, calls } = runEndpoint('portal-comment-create', {
+      body: { regardingType, regardingId: ID.other, text: '  Customer update  ', authorId: ID.other, authorName: 'Spoofed', sender: ID.other },
+    })
+    assert.equal(result.status, 'success', JSON.stringify(result))
+    const writes = calls.filter(isWrite)
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].set, 'adx_portalcomments')
+    assert.equal(writes[0].payload.description, 'Customer update')
+    assert.equal(writes[0].payload[`${nav}@odata.bind`], `/${set}(${ID.other})`)
+    assert.deepEqual(writes[0].payload.adx_portalcomment_activity_parties, [
+      { 'partyid_contact@odata.bind': `/contacts(${ID.me})`, participationtypemask: 1 },
+    ])
+    assert.ok(calls.some(call => call.method === 'RetrieveRecord' && call.set === set && call.id === ID.other && call.skipCache))
+  }
+})
+
+test('portal comments: reject invalid targets, blank notes, inactive callers and inaccessible regarding records before creating', () => {
+  for (const options of [
+    { body: { regardingType: '__proto__', regardingId: ID.record, text: 'Note' } },
+    { body: { regardingType: ['contact'], regardingId: ID.record, text: 'Note' } },
+    { body: { regardingType: 'opportunity', regardingId: 'invalid', text: 'Note' } },
+    { body: { regardingType: 'opportunity', regardingId: ID.record, text: '   ' } },
+    { body: { regardingType: 'opportunity', regardingId: ID.record, text: 42 } },
+    { contact: { statecode: 1 } },
+    { contact: { adx_partnercontactrole: null } },
+    { contact: { _parentcustomerid_value: null } },
+    { respond: call => call.set === 'opportunities' ? { StatusCode: 403, Body: '{}' } : undefined },
+    { respond: call => call.set === 'opportunities' ? wrap({}) : undefined },
+    { respond: call => call.set === 'opportunities' ? wrap({ opportunityid: ID.record }) : undefined },
+  ]) {
+    const { result, calls } = runEndpoint('portal-comment-create', options)
+    assert.equal(result.status, 'error')
     assert.equal(calls.filter(isWrite).length, 0)
   }
 })
@@ -351,6 +393,24 @@ test('workspace reads products and comments with FetchXML and keeps the client r
   assert.deepEqual(result.products[0].uomid, { uomid: ID.customer, name: 'License' })
   assert.equal(result.products[0].quantity, 3)
   assert.equal(result.comments[0].description, 'Note')
+  const commentsXml = decodeURIComponent(calls.find(call => call.set === 'adx_portalcomments').query)
+  assert.match(commentsXml, /name="activityparty" from="activityid" to="activityid" link-type="outer"/)
+  assert.match(commentsXml, /participationtypemask" operator="eq" value="1"/)
+  assert.match(commentsXml, /name="contact" from="contactid" to="partyid" link-type="outer"/)
+  assert.match(commentsXml, /name="fullname" alias="portal_author_name"/)
+})
+
+test('partner team: contact notes use the same outer sender projection, retaining notes without a sender', () => {
+  const { result, calls } = runEndpoint('partner-team', {
+    query: { contactId: ID.other },
+    rows: { contacts: [{ contactid: ID.other }], adx_portalcomments: [{ activityid: ID.record, description: 'Legacy note' }] },
+  })
+  assert.equal(result.status, 'success', JSON.stringify(result))
+  assert.equal(result.comments[0].description, 'Legacy note')
+  const xml = decodeURIComponent(calls.find(call => call.set === 'adx_portalcomments').query)
+  assert.match(xml, /name="activityparty" from="activityid" to="activityid" link-type="outer"/)
+  assert.match(xml, /participationtypemask" operator="eq" value="1"/)
+  assert.match(xml, /name="fullname" alias="portal_author_name"/)
 })
 
 test('workspace FetchXML reads page until Dataverse reports no more records, within bounds', () => {

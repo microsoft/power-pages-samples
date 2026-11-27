@@ -29,8 +29,9 @@ export const endpoints = [
   'contact-actions',
   'customer-account-create',
   'opportunity-create',
+  'portal-comment-create',
 ]
-const posts = new Set(['contact-actions', 'customer-account-create', 'opportunity-create'])
+const posts = new Set(['contact-actions', 'customer-account-create', 'opportunity-create', 'portal-comment-create'])
 const scripts = new Map(
   endpoints.map(name => [
     name,
@@ -72,7 +73,9 @@ export function runEndpoint(name, options = {}) {
         ? { action: 'create', fields: { lastname: 'Chen' }, parentAccountId: ID.partner }
         : name === 'opportunity-create'
           ? { fields: opportunityFields }
-          : { fields: { name: 'New account' } }
+          : name === 'portal-comment-create'
+            ? { regardingType: 'opportunity', regardingId: ID.other, text: 'Customer update' }
+            : { fields: { name: 'New account' } }
       : options.body
   const query =
     options.query ?? (name === 'contact-directory' ? { scope: 'accounts' } : name === 'global-search' ? { q: 'Sample', types: 'opp' } : { id: ID.record })

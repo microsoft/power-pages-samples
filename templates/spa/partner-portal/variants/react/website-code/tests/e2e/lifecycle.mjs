@@ -31,6 +31,78 @@ async function openHarness(page, baseUrl, notes) {
 
 export const tests = [
   {
+    name: 'inline contact creation retries only linking after a contact was saved',
+    role: 'partner-admin',
+    async run({ page, baseUrl, notes }) {
+      if (!(await openHarness(page, baseUrl, notes))) return
+      await page.evaluate(async () => {
+        const { React, root } = window.harness
+        const { act, createElement: h, useState } = React
+        const { AppContext } = await import('/src/store/AppContext.ts')
+        const { GuardContext } = await import('/src/components/UnsavedChangesContext.ts')
+        const { createSeed } = await import('/src/data/seed.ts')
+        const { buildSession } = await import('/src/lib/access.ts')
+        const { default: OpportunityDetails } = await import('/src/pages/opportunities/OpportunityDetails.tsx')
+        const dependencyUrl = name => {
+          const resource = performance.getEntriesByType('resource').find(entry => entry.name.includes(`/${name}.js?v=`))
+          if (!resource) throw new Error(`Missing Vite dependency: ${name}`)
+          return resource.name
+        }
+        const { FluentProvider, webLightTheme } = await import(dependencyUrl('@fluentui_react-components'))
+        const { MemoryRouter } = await import(dependencyUrl('react-router-dom'))
+        const initial = createSeed()
+        initial.contacts = initial.contacts.filter(c => c.partnerRole)
+        initial.opportunities.find(o => o.id === 'opp-2406').customerContactIds = []
+        const guards = new Map()
+        window.contactRetry = { attempts: 0 }
+        function Probe() {
+          const [db, setDb] = useState(initial)
+          window.contactRetry.db = db
+          const mutate = fn => setDb(previous => {
+            const draft = structuredClone(previous)
+            fn(draft)
+            return draft
+          })
+          const perform = async op => {
+            window.contactRetry.attempts++
+            if (window.contactRetry.attempts === 2) return false
+            mutate(op.mock)
+            return true
+          }
+          return h(AppContext.Provider, {
+            value: { db, session: buildSession(db, 'partner-admin'), mode: 'mock', sessionReady: true, perform, mutate, notify() {}, applyPatch() {} },
+          }, h(OpportunityDetails, { shared: false }))
+        }
+        await act(async () => root.render(
+          h(FluentProvider, { theme: webLightTheme },
+            h(MemoryRouter, { initialEntries: ['/opportunities/managed-opportunities/opportunity-details/?id=opp-2406'] },
+              h(GuardContext.Provider, { value: guards }, h(Probe)),
+            ),
+          ),
+        ))
+        window.IS_REACT_ACT_ENVIRONMENT = false
+      })
+      await page.getByRole('button', { name: 'Create and add contact', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Create customer contact' })
+      await dialog.getByLabel('First name').fill('Retry')
+      await dialog.getByLabel('Last name').fill('Contact')
+      await dialog.getByRole('button', { name: 'Create and add contact', exact: true }).click()
+      await dialog.getByText('The contact was created, but could not be added', { exact: false }).waitFor()
+      assert.equal(await dialog.getByLabel('First name').isDisabled(), true)
+      await dialog.getByRole('button', { name: 'Add created contact', exact: true }).click()
+      await dialog.waitFor({ state: 'hidden' })
+      await page.getByRole('table', { name: 'Customer contacts', exact: true }).getByText('Retry Contact', { exact: true }).waitFor()
+      const result = await page.evaluate(() => {
+        const { db, attempts } = window.contactRetry
+        const contacts = db.contacts.filter(c => c.firstName === 'Retry' && c.lastName === 'Contact')
+        return { count: contacts.length, attempts, id: contacts[0]?.id, linked: db.opportunities.find(o => o.id === 'opp-2406').customerContactIds }
+      })
+      assert.equal(result.count, 1)
+      assert.equal(result.attempts, 3)
+      assert.deepEqual(result.linked, [result.id])
+    },
+  },
+  {
     name: 'Server Logic: real create and workspace responses cross the live service boundary',
     role: 'partner-admin',
     async run({ page, baseUrl, notes }) {
@@ -60,7 +132,7 @@ export const tests = [
         await route.fulfill({ json: { Success: true, Data: JSON.stringify(result) } })
       })
       const result = await page.evaluate(async ID => {
-        const { createOpportunity, createCustomerAccount, createContact } = await import('/src/services/actions.ts')
+        const { createOpportunity, createCustomerAccount, createContact, addComment } = await import('/src/services/actions.ts')
         const { loadOpportunityWorkspace } = await import('/src/services/loaders.ts')
         const me = { contactId: ID.me, partnerId: ID.partner }
         const fields = { topic: 'New opportunity', customerId: ID.customer, estCloseDate: '2026-11-10', estRevenue: 50 }
@@ -68,6 +140,7 @@ export const tests = [
           await createOpportunity(fields, me),
           await createCustomerAccount({ name: 'New account' }, ID.me),
           await createContact({ lastName: 'Chen' }, ID.partner, ID.me),
+          await addComment('opportunity', ID.other, 'Team update'),
         ]
         const workspace = await loadOpportunityWorkspace(ID.record)
         const failures = []
@@ -81,7 +154,7 @@ export const tests = [
         }
         return { ids, found: workspace.found, failures }
       }, ID)
-      assert.deepEqual(result.ids, [ID.record, ID.record, ID.record])
+      assert.deepEqual(result.ids, [ID.record, ID.record, ID.record, ID.record])
       assert.equal(result.found, true)
       assert.match(result.failures[0], /Check the list before trying again/)
       assert.match(result.failures[1], /could not be loaded completely/)

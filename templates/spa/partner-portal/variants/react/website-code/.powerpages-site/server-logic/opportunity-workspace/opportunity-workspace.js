@@ -198,7 +198,12 @@ function get() {
         'adx_portalcomments',
         'adx_portalcomment',
         ['activityid', 'description', 'createdon', 'createdby', 'adx_portalcommentdirectioncode'],
-        whereEquals('regardingobjectid', id),
+        whereEquals('regardingobjectid', id) +
+          '<link-entity name="activityparty" from="activityid" to="activityid" link-type="outer" alias="note_sender">' +
+          '<filter><condition attribute="participationtypemask" operator="eq" value="1"/></filter>' +
+          '<link-entity name="contact" from="contactid" to="partyid" link-type="outer" alias="note_author">' +
+          '<attribute name="fullname" alias="portal_author_name"/>' +
+          '</link-entity></link-entity>',
         [['createdon', true]],
       );
     }

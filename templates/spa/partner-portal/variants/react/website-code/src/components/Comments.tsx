@@ -130,7 +130,7 @@ export function Comments({
               <div className={styles.body}>
                 <Caption1 className={styles.meta}>
                   <Text weight="semibold" size={200}>
-                    {c.authorName}
+                    <bdi>{c.authorName}</bdi>
                   </Text>{' '}
                   · {formatDateTime(c.createdOn)}
                 </Caption1>

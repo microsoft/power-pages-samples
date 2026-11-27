@@ -1,0 +1,8 @@
+adx_serverlogic_adx_webrole:
+  - a83de8fe-a694-496e-a654-e49c34e2ebf6
+  - d1bc4702-d965-4d5c-8f6a-ad5e6cbd39f4
+  - 3f8e01b2-0b59-4990-9f82-4051540f211b
+description: 'Create a scoped portal comment with the authenticated portal contact as its sender'
+display_name: 'Create authenticated portal notes'
+id: afe3f3d8-14f9-4f43-b6ca-59bcd4c7ad2f
+name: portal-comment-create

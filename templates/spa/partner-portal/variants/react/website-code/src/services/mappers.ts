@@ -174,7 +174,7 @@ export function toOpportunity(row: Row): Opportunity {
     estRevenue: num(row.estimatedvalue) ?? 0,
     estCloseDate: day(row.estimatedclosedate) ?? '',
     purchaseTimeframe: timeframe !== undefined && PURCHASE_TIMEFRAMES[timeframe] ? PURCHASE_TIMEFRAMES[timeframe] : 'Unknown',
-    territory: (territory && str(territory.name)) ?? (str(row['_adx_territoryid_value@OData.Community.Display.V1.FormattedValue']) ?? ''),
+    territory: (territory && str(territory.name)) ?? str(row['_adx_territoryid_value@OData.Community.Display.V1.FormattedValue']) ?? '',
     description: str(row.description),
     customerNeed: str(row.customerneed),
     partnerId: lookup(row, 'msa_partnerid'),
@@ -227,12 +227,14 @@ export function toRegistration(row: Row): DealRegistration {
 }
 
 export function toComment(row: Row, regardingType: Comment['regardingType'], regardingId: string): Comment {
+  const sender = str(row.portal_author_name)?.trim()
+  const creator = str(row['_createdby_value@OData.Community.Display.V1.FormattedValue'])?.trim()
   return {
     id: String(row.activityid),
     regardingType,
     regardingId,
     text: str(row.description) ?? '',
-    authorName: str(row['_createdby_value@OData.Community.Display.V1.FormattedValue']) ?? 'Partner portal user',
+    authorName: sender || (creator && !/^#\s*PowerPages Data Runtime\b/i.test(creator) ? creator : 'Portal user (author not recorded)'),
     createdOn: str(row.createdon) ?? '',
   }
 }

@@ -32,7 +32,18 @@ import type { ApplicationStatus, Contact, PartnerApplication } from '../../data/
 import { Container } from '../../components/Layout'
 import { useFormGuard } from '../../components/UnsavedChanges'
 import { Alert, AppLink, Button, PageHeader, Panel, StatusBadge } from '../../components/ui'
-import { Checkbox, FieldList, FormField, FormSection, TextArea, TextInput, fieldErrors, requiredMessage, type FormError } from '../../components/forms'
+import {
+  Checkbox,
+  FieldList,
+  FormField,
+  FormSection,
+  ReadOnlyField,
+  TextArea,
+  TextInput,
+  fieldErrors,
+  requiredMessage,
+  type FormError,
+} from '../../components/forms'
 import { formatDate, fullName, newId, todayIso } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { InlineFeedback } from '../../components/InlineFeedback'
@@ -69,7 +80,12 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     ':last-child': { borderBottom: 'none', borderInlineEndStyle: 'none' },
-    '@media (min-width: 640px)': { borderBottom: 'none', borderInlineEndWidth: tokens.strokeWidthThin, borderInlineEndStyle: 'solid', borderInlineEndColor: tokens.colorNeutralStroke2 },
+    '@media (min-width: 640px)': {
+      borderBottom: 'none',
+      borderInlineEndWidth: tokens.strokeWidthThin,
+      borderInlineEndStyle: 'solid',
+      borderInlineEndColor: tokens.colorNeutralStroke2,
+    },
   },
   stepCurrent: { backgroundColor: tokens.colorBrandBackground2 },
   stepIcon: { display: 'inline-flex', flexShrink: 0, fontSize: '28px' },
@@ -204,8 +220,8 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
       {status === 'Approved' && (
         <Alert tone="success" title="Your application has been approved">
           <p>
-            You are now a Partner Admin of <Text weight="semibold">{org?.name ?? application.organizationName}</Text>. You can administer your organization, its partner contacts and
-            their access.
+            You are now a Partner Admin of <Text weight="semibold">{org?.name ?? application.organizationName}</Text>. You can administer your organization, its
+            partner contacts and their access.
           </p>
           {!live && (
             <div className="mt-3">
@@ -245,8 +261,8 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
               <>Example review time: {APPLICATION_REVIEW_TIME}. Our partner team reviews your application. Return here to check its status.</>
             ) : (
               <>
-                Example review time: {APPLICATION_REVIEW_TIME}. This prototype does not send emails or process applications.
-                Use the prototype controls below to explore review and approval, or return here to view your application.
+                Example review time: {APPLICATION_REVIEW_TIME}. This prototype does not send emails or process applications. Use the prototype controls below to
+                explore review and approval, or return here to view your application.
               </>
             )}
           </p>
@@ -303,27 +319,27 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
 
       {!live && (
         <Accordion collapsible className={styles.sim}>
-        <AccordionItem value="sim">
-          <AccordionHeader as="h2">Prototype controls</AccordionHeader>
-          <AccordionPanel className={styles.simPanel}>
-            <Caption1 as="p" className={styles.simText}>
-              These controls simulate the back-office review and are not part of the real portal.
-            </Caption1>
-            <div className="flex flex-wrap gap-2">
-              <Button icon={<ArrowForward20Regular />} onClick={moveToReview} disabled={status !== 'Submitted'}>
-                Simulate: move to Under Review
-              </Button>
-              <Button icon={<Checkmark20Regular />} onClick={approve} disabled={status !== 'Submitted' && status !== 'Under Review'}>
-                Simulate: approve
-              </Button>
-              <Button icon={<Dismiss20Regular />} onClick={reject} disabled={status !== 'Submitted' && status !== 'Under Review'}>
-                Simulate: reject
-              </Button>
-            </div>
-            <InlineFeedback feedback={simulated.feedback} className="mt-3" />
-          </AccordionPanel>
-        </AccordionItem>
-      </Accordion>
+          <AccordionItem value="sim">
+            <AccordionHeader as="h2">Prototype controls</AccordionHeader>
+            <AccordionPanel className={styles.simPanel}>
+              <Caption1 as="p" className={styles.simText}>
+                These controls simulate the back-office review and are not part of the real portal.
+              </Caption1>
+              <div className="flex flex-wrap gap-2">
+                <Button icon={<ArrowForward20Regular />} onClick={moveToReview} disabled={status !== 'Submitted'}>
+                  Simulate: move to Under Review
+                </Button>
+                <Button icon={<Checkmark20Regular />} onClick={approve} disabled={status !== 'Submitted' && status !== 'Under Review'}>
+                  Simulate: approve
+                </Button>
+                <Button icon={<Dismiss20Regular />} onClick={reject} disabled={status !== 'Submitted' && status !== 'Under Review'}>
+                  Simulate: reject
+                </Button>
+              </div>
+              <InlineFeedback feedback={simulated.feedback} className="mt-3" />
+            </AccordionPanel>
+          </AccordionItem>
+        </Accordion>
       )}
     </div>
   )
@@ -332,7 +348,18 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
 function ApplicationForm({ contact }: { contact: Contact }) {
   const { perform, applyPatch } = useApp()
   const styles = useStyles()
-  const [f, setF] = useState({ organizationName: '', website: '', numberOfEmployees: '', competencies: '', targetMarket: '', technologies: '' })
+  const needsFirstName = !contact.firstName.trim()
+  const needsLastName = !contact.lastName.trim()
+  const [f, setF] = useState({
+    firstName: contact.firstName,
+    lastName: contact.lastName,
+    organizationName: '',
+    website: '',
+    numberOfEmployees: '',
+    competencies: '',
+    targetMarket: '',
+    technologies: '',
+  })
   const [geos, setGeos] = useState<string[]>([])
   const guard = useFormGuard({ f, geos }, 'Partner application')
   const [errors, setErrors] = useState<FormError[]>([])
@@ -343,6 +370,7 @@ function ApplicationForm({ contact }: { contact: Contact }) {
     e.preventDefault()
     const website = f.website.trim()
     const errs = fieldErrors({
+      'app-last': !f.lastName.trim() && requiredMessage('Last name'),
       'app-org': !f.organizationName.trim() && requiredMessage('Organization name'),
       'app-website': !website ? 'Enter your organization’s website' : !/^\S+\.\S+$/.test(website) && 'Enter a website address, like https://contoso.com',
       'app-competencies': !f.competencies.trim() && 'Enter your competencies',
@@ -350,6 +378,10 @@ function ApplicationForm({ contact }: { contact: Contact }) {
     setErrors(errs)
     if (errs.length) return
     const opt = (v: string) => v.trim() || undefined
+    const names = {
+      ...(needsFirstName && f.firstName.trim() ? { firstName: f.firstName.trim() } : {}),
+      ...(needsLastName ? { lastName: f.lastName.trim() } : {}),
+    }
     const application: PartnerApplication = {
       status: 'Submitted',
       submittedOn: todayIso(),
@@ -365,9 +397,10 @@ function ApplicationForm({ contact }: { contact: Contact }) {
       mock: d => {
         const t = d.contacts.find(x => x.id === contact.id)
         if (!t) return
+        Object.assign(t, names)
         t.application = application
       },
-      live: () => actions.submitApplication(contact.id, application),
+      live: () => actions.submitApplication(contact.id, application, names),
       refresh: async () => {
         const patch = await loadOwnContact(contact.id)
         // The status is set server-side; until it is readable, show the submitted application.
@@ -381,20 +414,56 @@ function ApplicationForm({ contact }: { contact: Contact }) {
   }
 
   return (
-    <form onSubmit={e => { e.preventDefault(); void submitting.run(() => onSubmit(e)) }} noValidate className="max-w-3xl">
+    <form
+      onSubmit={e => {
+        e.preventDefault()
+        void submitting.run(() => onSubmit(e))
+      }}
+      noValidate
+      className="max-w-3xl"
+    >
       <FormErrorSummary errors={errors} />
       <Panel title="Partner application">
         <FormSection title="About you">
           <Body1 as="p" className={styles.about}>
-            We&apos;ll include these details from your profile.{' '}
+            {needsFirstName || needsLastName
+              ? 'Complete any missing name details below. Your other details come from your profile.'
+              : "We'll include these details from your profile."}{' '}
             <AppLink to="/profile/" inline>
               Update your profile
             </AppLink>{' '}
             if anything has changed.
           </Body1>
+          {needsFirstName ? (
+            <FormField id="app-first" label="First name" optional>
+              <TextInput
+                id="app-first"
+                autoComplete="given-name"
+                maxLength={50}
+                dir={f.firstName ? 'auto' : undefined}
+                value={f.firstName}
+                onChange={setField('firstName')}
+              />
+            </FormField>
+          ) : (
+            <ReadOnlyField label="First name" value={<bdi>{contact.firstName}</bdi>} />
+          )}
+          {needsLastName ? (
+            <FormField id="app-last" label="Last name" required error={errorFor(errors, 'app-last')}>
+              <TextInput
+                id="app-last"
+                autoComplete="family-name"
+                maxLength={50}
+                dir={f.lastName ? 'auto' : undefined}
+                value={f.lastName}
+                onChange={setField('lastName')}
+              />
+            </FormField>
+          ) : (
+            <ReadOnlyField label="Last name" value={<bdi>{contact.lastName}</bdi>} />
+          )}
           <FieldList
             items={[
-              { label: 'Name', value: fullName(contact) },
               { label: 'Job title', value: contact.jobTitle },
               { label: 'Email', value: contact.email },
               { label: 'Phone', value: contact.phone },

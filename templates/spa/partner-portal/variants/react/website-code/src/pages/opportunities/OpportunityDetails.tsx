@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Avatar,
@@ -59,6 +59,7 @@ import {
   ValidationSummary,
   fieldErrorFor,
   fieldErrors,
+  requiredFieldErrors,
   type FormError,
 } from '../../components/forms'
 import { Alert, AppLink, Button, EmptyState, PageHeader, Panel, RoleText, Stat, StatusBadge } from '../../components/ui'
@@ -74,7 +75,7 @@ import {
   type OpportunityProduct,
   type PurchaseTimeframe,
 } from '../../data/types'
-import { canViewOpportunity, customerAccounts, customerContacts, partnerContacts } from '../../lib/access'
+import { can, canViewOpportunity, customerAccounts, customerContacts, partnerContacts } from '../../lib/access'
 import { addDays, CURRENCY, formatCurrency, formatDate, fullName, newId, todayIso } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { InlineFeedback } from '../../components/InlineFeedback'
@@ -85,6 +86,7 @@ import { PageSkeleton } from '../../components/skeletons'
 import {
   addProduct,
   assignPartnerContact,
+  createContact,
   linkCustomerContact,
   registerDeal,
   removeProduct,
@@ -102,7 +104,18 @@ import { useProductCatalog } from '../../services/useProductCatalog'
 import { catalogPrice, eligibleUnits } from '../../services/productCatalog'
 import { OpportunityLoadError } from '../../services/opportunitiesView'
 import { NoAccess, Numeric } from './OppParts'
-import { ACTIVE_REG_STATUSES, CLOSED_OPP_STATUSES, LIVE_ACTION_MESSAGES, OPEN_OPP_STATUSES, OPP_ROUTES, accountName, contactName, daysUntil, registrationsFor } from './oppUtils'
+import { EMAIL_FORMAT_MESSAGE, isValidEmail } from '../customers/shared'
+import {
+  ACTIVE_REG_STATUSES,
+  CLOSED_OPP_STATUSES,
+  LIVE_ACTION_MESSAGES,
+  OPEN_OPP_STATUSES,
+  OPP_ROUTES,
+  accountName,
+  contactName,
+  daysUntil,
+  registrationsFor,
+} from './oppUtils'
 
 /** Pending-action key for a panel's "Add" form; row actions use the record id. */
 const ADD_KEY = 'add'
@@ -157,10 +170,22 @@ const useStyles = makeStyles({
     ':not(:first-child)': { borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` },
   },
   regTitle: { margin: 0, color: tokens.colorNeutralForeground1 },
-  regList: { margin: `${tokens.spacingVerticalM} 0 0`, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: tokens.spacingHorizontalL, rowGap: tokens.spacingVerticalXS },
+  regList: {
+    margin: `${tokens.spacingVerticalM} 0 0`,
+    display: 'grid',
+    gridTemplateColumns: 'auto 1fr',
+    columnGap: tokens.spacingHorizontalL,
+    rowGap: tokens.spacingVerticalXS,
+  },
   regTerm: { color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase300, lineHeight: tokens.lineHeightBase300 },
   regValue: { margin: 0, color: tokens.colorNeutralForeground1, fontSize: tokens.fontSizeBase300, lineHeight: tokens.lineHeightBase300 },
-  regNote: { display: 'block', margin: `${tokens.spacingVerticalS} 0 0`, fontSize: tokens.fontSizeBase300, lineHeight: tokens.lineHeightBase300, color: tokens.colorNeutralForeground2 },
+  regNote: {
+    display: 'block',
+    margin: `${tokens.spacingVerticalS} 0 0`,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+    color: tokens.colorNeutralForeground2,
+  },
   simulation: {
     marginTop: tokens.spacingVerticalM,
     ...shorthands.padding(tokens.spacingVerticalS, tokens.spacingHorizontalM),
@@ -189,7 +214,14 @@ const useStyles = makeStyles({
   stepPending: { color: tokens.colorNeutralForeground2 },
   stepWarning: { color: tokens.colorStatusWarningForeground1 },
   stepBody: { minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', rowGap: tokens.spacingVerticalXXS },
-  stepTitle: { display: 'block', margin: 0, color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase300, lineHeight: tokens.lineHeightBase300 },
+  stepTitle: {
+    display: 'block',
+    margin: 0,
+    color: tokens.colorNeutralForeground1,
+    fontWeight: tokens.fontWeightSemibold,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+  },
   stepHint: { display: 'block', margin: 0, color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase300, lineHeight: tokens.lineHeightBase300 },
   stepAction: { marginTop: tokens.spacingVerticalXS },
   saveBar: {
@@ -272,17 +304,7 @@ interface Step {
   action?: ReactNode
 }
 
-function DetailsBody({
-  opp,
-  shared,
-  lookups,
-  reload,
-}: {
-  opp: Opportunity
-  shared: boolean
-  lookups?: WorkspaceLookups
-  reload: () => Promise<void>
-}) {
+function DetailsBody({ opp, shared, lookups, reload }: { opp: Opportunity; shared: boolean; lookups?: WorkspaceLookups; reload: () => Promise<void> }) {
   const { db, session, mode, mutate, perform, notify } = useApp()
   const live = mode === 'live'
   const styles = useStyles()
@@ -409,11 +431,7 @@ function DetailsBody({
 
   const owner = accountName(db, opp.partnerId)
   const pageLabel = shared ? 'Opportunity details (shared)' : 'Opportunity details'
-  const crumbs = [
-    { label: 'Opportunities', to: OPP_ROUTES.home },
-    { label: 'Managed opportunities', to: OPP_ROUTES.managed },
-    { label: pageLabel },
-  ]
+  const crumbs = [{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Managed opportunities', to: OPP_ROUTES.managed }, { label: pageLabel }]
 
   // KPI strip: non-duplicated summary (O-14).
   const total = productsTotal(opp)
@@ -613,7 +631,8 @@ function DetailsBody({
         {opp.collaboration && (
           <Alert tone="info" title="Collaborative opportunity">
             Shared between {owner}
-            {opp.collaboratingPartnerIds.length ? ` and ${opp.collaboratingPartnerIds.map(p => accountName(db, p)).join(', ')}` : ''}. Opportunity details are read-only; you can still add notes.
+            {opp.collaboratingPartnerIds.length ? ` and ${opp.collaboratingPartnerIds.map(p => accountName(db, p)).join(', ')}` : ''}. Opportunity details are
+            read-only; you can still add notes.
           </Alert>
         )}
         {shared && !opp.collaboration && (
@@ -652,18 +671,20 @@ function DetailsBody({
 
       {!readOnly && (
         <div className="mb-4">
-          <Button onClick={() => {
-            const field = document.getElementById('od-topic')
-            field?.scrollIntoView({ block: 'center' })
-            field?.focus({ preventScroll: true })
-          }}>Edit opportunity information</Button>
+          <Button
+            onClick={() => {
+              const field = document.getElementById('od-topic')
+              field?.scrollIntoView({ block: 'center' })
+              field?.focus({ preventScroll: true })
+            }}
+          >
+            Edit opportunity information
+          </Button>
         </div>
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[auto_1fr]">
         {/* Sidebar comes first in the DOM so status and next steps lead on small screens; on xl it sits in the right column. */}
-        <div className="min-w-0 xl:col-start-2 xl:row-start-1">
-          {steps.length > 0 && <NextStepsPanel steps={steps} />}
-        </div>
+        <div className="min-w-0 xl:col-start-2 xl:row-start-1">{steps.length > 0 && <NextStepsPanel steps={steps} />}</div>
         <div className="space-y-6 min-w-0 xl:col-start-1 xl:row-start-1 xl:row-span-2">
           {readOnly ? (
             <DetailsView opp={opp} />
@@ -719,7 +740,9 @@ function DetailsBody({
         title="Reopen opportunity"
         message={
           <>
-            <p><strong>{opp.topic}</strong> will return to {opp.partnerCreated ? 'In Progress' : 'Accepted'}.</p>
+            <p>
+              <strong>{opp.topic}</strong> will return to {opp.partnerCreated ? 'In Progress' : 'Accepted'}.
+            </p>
             <p className="mt-2">
               {closingValues.length ? `This clears its recorded ${closingValues.join(', ')}.` : 'No recorded closing values need to be cleared.'}
             </p>
@@ -848,7 +871,13 @@ const draftFrom = (o: Opportunity): DetailsDraft => ({
 })
 /** Normalised snapshot used to detect unsaved changes (trimmed text, numeric revenue). */
 const draftKey = (d: DetailsDraft) =>
-  JSON.stringify({ ...d, topic: d.topic.trim(), description: d.description.trim(), customerNeed: d.customerNeed.trim(), estRevenue: d.estRevenue === '' ? 0 : Number(d.estRevenue) })
+  JSON.stringify({
+    ...d,
+    topic: d.topic.trim(),
+    description: d.description.trim(),
+    customerNeed: d.customerNeed.trim(),
+    estRevenue: d.estRevenue === '' ? 0 : Number(d.estRevenue),
+  })
 
 function DetailsForm({
   opp,
@@ -890,7 +919,8 @@ function DetailsForm({
   const contacts = (live ? (lookups?.partnerContacts ?? []) : partnerContacts(db, session))
     .filter(c => c.active && c.partnerRole)
     .map(c => ({ value: c.id, label: `${fullName(c)} (${c.partnerRole})` }))
-  if (opp.partnerContactId && !contacts.some(c => c.value === opp.partnerContactId)) contacts.unshift({ value: opp.partnerContactId, label: contactName(db, opp.partnerContactId) })
+  if (opp.partnerContactId && !contacts.some(c => c.value === opp.partnerContactId))
+    contacts.unshift({ value: opp.partnerContactId, label: contactName(db, opp.partnerContactId) })
   const territories = live ? (lookups?.territories ?? []).map(t => t.name) : [...TERRITORIES]
   if (live && opp.territory && !territories.includes(opp.territory)) territories.unshift(opp.territory)
 
@@ -911,7 +941,8 @@ function DetailsForm({
     const fields: OpportunityFields = {}
     if (form.topic.trim() !== before.topic) fields.topic = form.topic
     if (changed('customerId')) fields.customerId = form.customerId
-    if ((form.estRevenue === '' ? 0 : Number(form.estRevenue)) !== Number(before.estRevenue || 0)) fields.estRevenue = form.estRevenue === '' ? 0 : Number(form.estRevenue)
+    if ((form.estRevenue === '' ? 0 : Number(form.estRevenue)) !== Number(before.estRevenue || 0))
+      fields.estRevenue = form.estRevenue === '' ? 0 : Number(form.estRevenue)
     if (changed('estCloseDate')) fields.estCloseDate = form.estCloseDate
     if (changed('purchaseTimeframe')) fields.purchaseTimeframe = form.purchaseTimeframe as PurchaseTimeframe
     if (changed('territory') && form.territory) fields.territory = form.territory
@@ -1058,35 +1089,36 @@ function ProductsPanel({
   const productAmount = (value: number) =>
     mode === 'live' ? value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : formatCurrency(value, { cents: true })
 
-  const remove = (p: OpportunityProduct) => removal.run(async () => {
-    const index = opp.products.findIndex(x => x.id === p.id)
-    const ok = await onChange(
-      o => {
-        o.products = o.products.filter(x => x.id !== p.id)
-      },
-      () => removeProduct(p.id),
-    )
-    if (!ok) return
-    if (mode === 'live') {
-      status.show(`Removed ${p.product}.`, 'info')
-      return
-    }
-    status.show(`Removed ${p.product}.`, 'info', {
-      action: {
-        label: 'Undo',
-        onClick: async () => {
-          const restored = await onChange(
-            o => {
-              if (o.products.some(x => x.id === p.id)) return
-              o.products.splice(Math.min(index, o.products.length), 0, p)
-            },
-            async () => {},
-          )
-          if (restored) status.show(`${p.product} restored.`)
+  const remove = (p: OpportunityProduct) =>
+    removal.run(async () => {
+      const index = opp.products.findIndex(x => x.id === p.id)
+      const ok = await onChange(
+        o => {
+          o.products = o.products.filter(x => x.id !== p.id)
         },
-      },
-    })
-  }, p.id)
+        () => removeProduct(p.id),
+      )
+      if (!ok) return
+      if (mode === 'live') {
+        status.show(`Removed ${p.product}.`, 'info')
+        return
+      }
+      status.show(`Removed ${p.product}.`, 'info', {
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            const restored = await onChange(
+              o => {
+                if (o.products.some(x => x.id === p.id)) return
+                o.products.splice(Math.min(index, o.products.length), 0, p)
+              },
+              async () => {},
+            )
+            if (restored) status.show(`${p.product} restored.`)
+          },
+        },
+      })
+    }, p.id)
 
   const columns: Column<OpportunityProduct>[] = [
     {
@@ -1132,7 +1164,18 @@ function ProductsPanel({
           readOnly
             ? undefined
             : p => (
-                <Button size="sm" variant="ghost" className={styles.removeButton} icon={<Delete20Regular />} aria-label={`Remove ${p.product}`} pending={removal.pendingKey === p.id} pendingLabel="Removing…" onClick={() => void remove(p)}>Remove</Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={styles.removeButton}
+                  icon={<Delete20Regular />}
+                  aria-label={`Remove ${p.product}`}
+                  pending={removal.pendingKey === p.id}
+                  pendingLabel="Removing…"
+                  onClick={() => void remove(p)}
+                >
+                  Remove
+                </Button>
               )
         }
       />
@@ -1411,49 +1454,78 @@ function CustomerContactsPanel({
   lookups?: WorkspaceLookups
   onChange: OpportunityWrite
 }) {
-  const { db, session, mode } = useApp()
+  const { db, session, mode, applyPatch } = useApp()
   const live = mode === 'live'
   const styles = useStyles()
   const [pick, setPick] = useState('')
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createKey, setCreateKey] = useState(0)
+  const [createdContact, setCreatedContact] = useState<Contact>()
   const status = useInlineFeedback()
   const action = usePendingAction()
+  const canCreate = !readOnly && can(session.role, 'customer-contact:create')
+  const accounts = (live ? (lookups?.customerAccounts ?? []) : customerAccounts(db, session)).filter(a => a.active)
   const linked = opp.customerContactIds.map(id => db.contacts.find(c => c.id === id)).filter((c): c is Contact => !!c)
-  const available = (live ? (lookups?.customerContacts ?? []) : customerContacts(db, session))
+  const candidates = live ? (lookups?.customerContacts ?? []) : customerContacts(db, session)
+  const available = [...candidates, ...(createdContact && !candidates.some(c => c.id === createdContact.id) ? [createdContact] : [])]
     .filter(c => c.active && !opp.customerContactIds.includes(c.id))
     .sort((a, b) => Number(b.parentAccountId === opp.customerId) - Number(a.parentAccountId === opp.customerId) || fullName(a).localeCompare(fullName(b)))
 
-  const remove = (c: Contact) => action.run(async () => {
-    const index = opp.customerContactIds.indexOf(c.id)
+  const add = async (contactId: string) => {
     const ok = await onChange(
       o => {
-        o.customerContactIds = o.customerContactIds.filter(x => x !== c.id)
+        if (!o.customerContactIds.includes(contactId)) o.customerContactIds.push(contactId)
       },
-      () => unlinkCustomerContact(opp.id, c.id),
+      () => linkCustomerContact(opp.id, contactId),
     )
-    if (!ok) return
-    if (live) {
-      status.show(`Removed ${fullName(c)}.`, 'info')
-      return
+    if (ok) {
+      status.show('The contact has been added.')
+      setPick('')
     }
-    status.show(`Removed ${fullName(c)}.`, 'info', {
-      action: {
-        label: 'Undo',
-        onClick: async () => {
-          const restored = await onChange(
-            o => {
-              if (o.customerContactIds.includes(c.id)) return
-              o.customerContactIds.splice(Math.min(index, o.customerContactIds.length), 0, c.id)
-            },
-            async () => {},
-          )
-          if (restored) status.show(`${fullName(c)} restored.`)
+    return ok
+  }
+
+  const remove = (c: Contact) =>
+    action.run(async () => {
+      const index = opp.customerContactIds.indexOf(c.id)
+      const ok = await onChange(
+        o => {
+          o.customerContactIds = o.customerContactIds.filter(x => x !== c.id)
         },
-      },
-    })
-  }, c.id)
+        () => unlinkCustomerContact(opp.id, c.id),
+      )
+      if (!ok) return
+      if (live) {
+        status.show(`Removed ${fullName(c)}.`, 'info')
+        return
+      }
+      status.show(`Removed ${fullName(c)}.`, 'info', {
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            const restored = await onChange(
+              o => {
+                if (o.customerContactIds.includes(c.id)) return
+                o.customerContactIds.splice(Math.min(index, o.customerContactIds.length), 0, c.id)
+              },
+              async () => {},
+            )
+            if (restored) status.show(`${fullName(c)} restored.`)
+          },
+        },
+      })
+    }, c.id)
 
   const columns: Column<Contact>[] = [
-    { key: 'name', header: 'Full name', render: c => <Text weight="medium">{fullName(c)}</Text> },
+    {
+      key: 'name',
+      header: 'Full name',
+      render: c => (
+        <Text weight="medium">
+          <bdi>{fullName(c)}</bdi>
+        </Text>
+      ),
+    },
     { key: 'title', header: 'Job title', render: c => c.jobTitle ?? '—' },
     { key: 'email', header: 'Email', render: c => c.email ?? '—' },
     { key: 'phone', header: 'Business phone', render: c => c.phone ?? '—' },
@@ -1470,20 +1542,21 @@ function CustomerContactsPanel({
             e.preventDefault()
             if (!pick) return
             const contactId = pick
-            void action.run(async () => {
-              const ok = await onChange(
-                o => {
-                  o.customerContactIds.push(contactId)
-                },
-                () => linkCustomerContact(opp.id, contactId),
-              )
-              if (!ok) return
-              status.show('The contact has been added.')
-              setPick('')
-            }, ADD_KEY)
+            void action.run(() => add(contactId), ADD_KEY)
           }}
         >
-          <FormField id="cc-add" label="Add an existing contact" className="flex-1 min-w-56">
+          <FormField
+            id="cc-add"
+            label="Add an existing contact"
+            className="flex-1 min-w-56"
+            hint={
+              available.length === 0
+                ? canCreate
+                  ? 'No unlinked customer contacts are available. Create a contact below.'
+                  : 'No unlinked customer contacts are available. Ask your partner admin or manager to create one.'
+                : 'Select a contact to enable Add contact.'
+            }
+          >
             <Select
               id="cc-add"
               value={pick}
@@ -1495,8 +1568,32 @@ function CustomerContactsPanel({
           <Button type="submit" icon={<PersonAdd20Regular />} disabled={!pick} pending={action.pendingKey === ADD_KEY} pendingLabel="Adding…">
             Add contact
           </Button>
+          {canCreate && (
+            <Button
+              icon={<Add20Regular />}
+              onClick={() => {
+                setCreateKey(key => key + 1)
+                setCreateOpen(true)
+              }}
+            >
+              Create and add contact
+            </Button>
+          )}
         </form>
       )}
+      <CreateCustomerContactPanel
+        key={createKey}
+        open={createOpen && canCreate}
+        accounts={accounts}
+        defaultAccountId={accounts.some(a => a.id === opp.customerId) ? opp.customerId : ''}
+        onClose={() => setCreateOpen(false)}
+        onCreated={contact => {
+          setCreatedContact(contact)
+          setPick(contact.id)
+          if (live) applyPatch({ contacts: [contact] })
+        }}
+        onAdd={add}
+      />
       <InlineFeedback feedback={status.feedback} className={status.feedback ? styles.sectionStatus : undefined} />
       <DataTable
         bare
@@ -1512,11 +1609,166 @@ function CustomerContactsPanel({
           readOnly
             ? undefined
             : c => (
-                <Button size="sm" variant="ghost" className={styles.removeButton} icon={<Delete20Regular />} aria-label={`Remove ${fullName(c)}`} pending={action.pendingKey === c.id} pendingLabel="Removing…" onClick={() => void remove(c)}>Remove</Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={styles.removeButton}
+                  icon={<Delete20Regular />}
+                  aria-label={`Remove ${fullName(c)}`}
+                  pending={action.pendingKey === c.id}
+                  pendingLabel="Removing…"
+                  onClick={() => void remove(c)}
+                >
+                  Remove
+                </Button>
               )
         }
       />
     </Panel>
+  )
+}
+
+function CreateCustomerContactPanel({
+  open,
+  accounts,
+  defaultAccountId,
+  onClose,
+  onCreated,
+  onAdd,
+}: {
+  open: boolean
+  accounts: WorkspaceLookups['customerAccounts']
+  defaultAccountId: string
+  onClose: () => void
+  onCreated: (contact: Contact) => void
+  onAdd: (id: string) => Promise<boolean>
+}) {
+  const { session, perform } = useApp()
+  const [draft, setDraft] = useState({ firstName: '', lastName: '', email: '', phone: '', parentAccountId: defaultAccountId })
+  const [errors, setErrors] = useState<FormError[]>([])
+  const [created, setCreated] = useState<Contact>()
+  const [failure, setFailure] = useState('')
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const set = (key: keyof typeof draft) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setDraft(value => ({ ...value, [key]: e.target.value }))
+
+  const submit = async () => {
+    if (!can(session.role, 'customer-contact:create')) {
+      setFailure(PERMISSION_MESSAGE)
+      return
+    }
+    let contact = created
+    if (!contact) {
+      const nextErrors = requiredFieldErrors([
+        ['First name', draft.firstName, 'cc-new-first'],
+        ['Last name', draft.lastName, 'cc-new-last'],
+      ])
+      if (!accounts.some(a => a.id === draft.parentAccountId && a.active)) {
+        nextErrors.push({ id: 'cc-new-account', message: 'Select an active customer account managed by your partner.' })
+      }
+      if (draft.email.trim() && !isValidEmail(draft.email)) nextErrors.push({ id: 'cc-new-email', message: EMAIL_FORMAT_MESSAGE })
+      setErrors(nextErrors)
+      if (nextErrors.length) return
+      contact = {
+        id: newId('c'),
+        firstName: draft.firstName.trim(),
+        lastName: draft.lastName.trim(),
+        email: draft.email.trim() || undefined,
+        phone: draft.phone.trim() || undefined,
+        parentAccountId: draft.parentAccountId,
+        managingPartnerId: session.partnerId,
+        active: true,
+        address: {},
+        createdOn: todayIso(),
+      }
+      const newContact = contact
+      const ok = await perform({
+        mock: d => d.contacts.push(newContact),
+        live: async () => {
+          if (!session.contact) throw new Error(PERMISSION_MESSAGE)
+          newContact.id = await createContact(newContact, draft.parentAccountId, session.contact.id)
+        },
+      })
+      if (!ok) {
+        setUnconfirmed(true)
+        setFailure('Contact creation could not be confirmed. Close this panel and check Customer contacts before creating another contact.')
+        return
+      }
+      setCreated(contact)
+      onCreated(contact)
+    }
+    const added = await onAdd(contact.id)
+    if (!added) {
+      setFailure('The contact was created, but could not be added to this opportunity. Select Add created contact to retry without creating a duplicate.')
+      return
+    }
+    onClose()
+  }
+
+  return (
+    <FormPanel
+      open={open}
+      title="Create customer contact"
+      dirty={!created && Object.entries(draft).some(([key, value]) => value !== (key === 'parentAccountId' ? defaultAccountId : ''))}
+      onClose={onClose}
+      submitLabel={created ? 'Add created contact' : 'Create and add contact'}
+      submitIcon={<PersonAdd20Regular />}
+      submitPendingLabel={created ? 'Adding…' : 'Creating…'}
+      submitDisabled={unconfirmed}
+      onSubmit={submit}
+    >
+      <p className="mb-4">Create a customer contact and add them to this opportunity without leaving this page.</p>
+      {failure && <Alert tone={created ? 'warning' : 'error'}>{failure}</Alert>}
+      <ValidationSummary errors={errors} />
+      <fieldset disabled={!!created || unconfirmed} className="space-y-4">
+        <FormField
+          id="cc-new-account"
+          label="Customer account"
+          required
+          error={fieldErrorFor(errors, 'Customer account', 'cc-new-account')}
+          hint={accounts.length === 0 ? 'Create a customer account in Customers before adding a contact.' : undefined}
+        >
+          <Select
+            id="cc-new-account"
+            value={draft.parentAccountId}
+            onChange={set('parentAccountId')}
+            placeholder="Select a customer account"
+            options={accounts.map(a => ({ value: a.id, label: a.name }))}
+          />
+        </FormField>
+        <FormField id="cc-new-first" label="First name" required error={fieldErrorFor(errors, 'First name', 'cc-new-first')}>
+          <TextInput
+            id="cc-new-first"
+            value={draft.firstName}
+            onChange={set('firstName')}
+            maxLength={50}
+            autoComplete="given-name"
+            dir={draft.firstName ? 'auto' : undefined}
+          />
+        </FormField>
+        <FormField id="cc-new-last" label="Last name" required error={fieldErrorFor(errors, 'Last name', 'cc-new-last')}>
+          <TextInput
+            id="cc-new-last"
+            value={draft.lastName}
+            onChange={set('lastName')}
+            maxLength={50}
+            autoComplete="family-name"
+            dir={draft.lastName ? 'auto' : undefined}
+          />
+        </FormField>
+        <FormField id="cc-new-email" label="Email" error={fieldErrorFor(errors, 'Email', 'cc-new-email')}>
+          {
+            /* bidi-fixed: Email addresses retain LTR order in either UI direction; verify=ltr,rtl */
+            <TextInput id="cc-new-email" type="email" value={draft.email} onChange={set('email')} autoComplete="email" dir="ltr" />
+          }
+        </FormField>
+        <FormField id="cc-new-phone" label="Business phone">
+          {
+            /* bidi-fixed: Telephone numbers retain LTR order in either UI direction; verify=ltr,rtl */
+            <TextInput id="cc-new-phone" type="tel" value={draft.phone} onChange={set('phone')} maxLength={50} autoComplete="tel" dir="ltr" />
+          }
+        </FormField>
+      </fieldset>
+    </FormPanel>
   )
 }
 
@@ -1535,10 +1787,9 @@ function PartnerContactPanel({ opp }: { opp: Opportunity }) {
             </Body1Strong>
             {(c.jobTitle || c.partnerRole) && (
               <Body1 as="p" className={styles.contactLine}>
-                {[c.jobTitle, c.partnerRole && <RoleText key="role" role={c.partnerRole} />].filter(Boolean).reduce<ReactNode[]>(
-                  (acc, part, i) => (i ? [...acc, ' · ', part] : [part]),
-                  [],
-                )}
+                {[c.jobTitle, c.partnerRole && <RoleText key="role" role={c.partnerRole} />]
+                  .filter(Boolean)
+                  .reduce<ReactNode[]>((acc, part, i) => (i ? [...acc, ' · ', part] : [part]), [])}
               </Body1>
             )}
             {c.email && (
@@ -1582,29 +1833,31 @@ function SharedContactsPanel({ opp, lookups, onChange }: { opp: Opportunity; loo
   const available = (lookups?.partnerContacts ?? []).filter(c => c.active && c.partnerRole && !sharedIds.includes(c.id))
   const action = usePendingAction()
 
-  const add = () => action.run(async () => {
-    if (!pick) return
-    const contactId = pick
-    const ok = await onChange(
-      o => {
-        o.sharedContactIds = [...(o.sharedContactIds ?? []), contactId]
-      },
-      () => shareOpportunity(opp.id, contactId),
-    )
-    if (!ok) return
-    status.show('The partner contact has been added.')
-    setPick('')
-  }, ADD_KEY)
+  const add = () =>
+    action.run(async () => {
+      if (!pick) return
+      const contactId = pick
+      const ok = await onChange(
+        o => {
+          o.sharedContactIds = [...(o.sharedContactIds ?? []), contactId]
+        },
+        () => shareOpportunity(opp.id, contactId),
+      )
+      if (!ok) return
+      status.show('The partner contact has been added.')
+      setPick('')
+    }, ADD_KEY)
 
-  const remove = (c: Contact) => action.run(async () => {
-    const ok = await onChange(
-      o => {
-        o.sharedContactIds = (o.sharedContactIds ?? []).filter(x => x !== c.id)
-      },
-      () => unshareOpportunity(opp.id, c.id),
-    )
-    if (ok) status.show(`Removed ${fullName(c)}.`, 'info')
-  }, c.id)
+  const remove = (c: Contact) =>
+    action.run(async () => {
+      const ok = await onChange(
+        o => {
+          o.sharedContactIds = (o.sharedContactIds ?? []).filter(x => x !== c.id)
+        },
+        () => unshareOpportunity(opp.id, c.id),
+      )
+      if (ok) status.show(`Removed ${fullName(c)}.`, 'info')
+    }, c.id)
 
   return (
     <Panel title="Partner contacts" bodyClassName="p-0">
@@ -1639,7 +1892,16 @@ function SharedContactsPanel({ opp, lookups, onChange }: { opp: Opportunity; loo
           {shared.map(c => (
             <li key={c.id} className={`flex items-center justify-between gap-3 ${styles.regItem}`}>
               <Body1 className={styles.strong}>{fullName(c)}</Body1>
-              <Button size="sm" variant="ghost" className={styles.removeButton} icon={<Delete20Regular />} aria-label={`Remove ${fullName(c)}`} pending={action.pendingKey === c.id} pendingLabel="Removing…" onClick={() => void remove(c)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className={styles.removeButton}
+                icon={<Delete20Regular />}
+                aria-label={`Remove ${fullName(c)}`}
+                pending={action.pendingKey === c.id}
+                pendingLabel="Removing…"
+                onClick={() => void remove(c)}
+              >
                 Remove
               </Button>
             </li>
@@ -1695,7 +1957,11 @@ function RegistrationPanel({
             }
           />
         ) : emptyKind === 'distributed' ? (
-          <EmptyState bare title="Registration not needed" body="Opportunities distributed by Zava are already protected, so they don't need deal registration." />
+          <EmptyState
+            bare
+            title="Registration not needed"
+            body="Opportunities distributed by Zava are already protected, so they don't need deal registration."
+          />
         ) : (
           <EmptyState bare title="No registrations" body="This opportunity has no deal registrations." />
         )
@@ -1899,7 +2165,10 @@ function CloseModal({
     const revenue = draft.revenue.trim()
     const errs = won
       ? fieldErrors({
-          'close-revenue': revenue === '' ? 'Enter the actual revenue' : (Number.isNaN(Number(revenue)) || Number(revenue) < 0) && `Enter an actual revenue of 0 or more, ${CURRENCY.inWords}`,
+          'close-revenue':
+            revenue === ''
+              ? 'Enter the actual revenue'
+              : (Number.isNaN(Number(revenue)) || Number(revenue) < 0) && `Enter an actual revenue of 0 or more, ${CURRENCY.inWords}`,
           'close-date': !draft.date && 'Enter the actual close date',
         })
       : fieldErrors({ 'close-reason': !draft.reason && 'Select why the opportunity was lost' })
@@ -1928,7 +2197,14 @@ function CloseModal({
       {won ? (
         <div className="space-y-4">
           <FormField id="close-revenue" label="Actual revenue" required hint={CURRENCY.hint} error={fieldErrorFor(errors, 'Actual revenue', 'close-revenue')}>
-            <TextInput id="close-revenue" type="number" min={0} step="0.01" value={draft.revenue} onChange={e => setDraft(d => ({ ...d, revenue: e.target.value }))} />
+            <TextInput
+              id="close-revenue"
+              type="number"
+              min={0}
+              step="0.01"
+              value={draft.revenue}
+              onChange={e => setDraft(d => ({ ...d, revenue: e.target.value }))}
+            />
           </FormField>
           <FormField id="close-date" label="Actual close date" required error={fieldErrorFor(errors, 'Actual close date', 'close-date')}>
             <TextInput id="close-date" type="date" value={draft.date} onChange={e => setDraft(d => ({ ...d, date: e.target.value }))} />

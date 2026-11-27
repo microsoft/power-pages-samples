@@ -105,20 +105,10 @@ export function runOpportunityAction(action: OpportunityAction, opportunityId: s
 
 /* ---------------------------------- Notes --------------------------------- */
 
-const REGARDING_NAV = {
-  opportunity: 'regardingobjectid_opportunity_adx_portalcomment',
-  contact: 'regardingobjectid_contact_adx_portalcomment',
-  account: 'regardingobjectid_account_adx_portalcomment',
-} as const
-const REGARDING_SET = { opportunity: 'opportunities', contact: 'contacts', account: 'accounts' } as const
-
 /** A-13 Add Comment (REQ-ACT-20). */
-export function addComment(regardingType: keyof typeof REGARDING_NAV, regardingId: string, text: string): Promise<string> {
-  return webApi.create('adx_portalcomments', {
-    description: text,
-    adx_portalcommentdirectioncode: 1,
-    [`${REGARDING_NAV[regardingType]}@odata.bind`]: `/${REGARDING_SET[regardingType]}(${regardingId})`,
-  })
+export async function addComment(regardingType: 'opportunity' | 'contact' | 'account', regardingId: string, text: string): Promise<string> {
+  const res = await serverLogicPost<{ status: string; id: string }>('portal-comment-create', { regardingType, regardingId, text })
+  return res.id
 }
 
 /* -------------------------------- Accounts -------------------------------- */
@@ -180,11 +170,13 @@ export function submitApplication(
     technologies?: string
     geographies: string[]
   },
+  names: Pick<Partial<Contact>, 'firstName' | 'lastName'> = {},
 ): Promise<void> {
   const flags = Object.fromEntries([...new Set(Object.values(GEO_FLAGS))].map(f => [f, false])) as Record<string, boolean>
   for (const g of app.geographies) if (GEO_FLAGS[g]) flags[GEO_FLAGS[g]] = true
   const employees = Number(app.numberOfEmployees)
   return webApi.update('contacts', meContactId, {
+    ...contactPayload(names),
     adx_organizationname: app.organizationName.trim(),
     websiteurl: app.website?.trim() || null,
     adx_partnernumberofemployees: Number.isFinite(employees) && app.numberOfEmployees ? employees : null,

@@ -19,6 +19,150 @@ async function expectInline(scope, text) {
 }
 
 export const tests = [
+  ...['partner-admin', 'partner-manager'].map(role => ({
+    name: `${role} creates and adds a customer contact from an empty opportunity picker`,
+    role,
+    async run({ page, goto }) {
+      await goto(details('opp-2406'))
+      const customerId = await page.evaluate(keys => {
+        const db = JSON.parse(localStorage.getItem(keys.db))
+        db.contacts = db.contacts.filter(c => c.partnerRole)
+        const opportunity = db.opportunities.find(o => o.id === 'opp-2406')
+        opportunity.customerContactIds = []
+        localStorage.setItem(keys.db, JSON.stringify(db))
+        return opportunity.customerId
+      }, STORAGE_KEYS)
+      await goto(details('opp-2406'))
+      const picker = page.getByRole('form', { name: 'Add customer contact' })
+      await expectText(picker, 'No unlinked customer contacts are available. Create a contact below.')
+      assert.equal(await picker.getByRole('button', { name: 'Add contact', exact: true }).isEnabled(), false)
+      await picker.getByRole('button', { name: 'Create and add contact', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Create customer contact' })
+      await dialog.waitFor()
+      assert.equal(await dialog.getByLabel('Customer account').inputValue(), customerId)
+      await dialog.getByRole('button', { name: 'Create and add contact', exact: true }).click()
+      await expectFieldMessage(dialog, 'cc-new-first', 'Enter first name')
+      await expectFieldMessage(dialog, 'cc-new-last', 'Enter last name')
+      await dialog.getByLabel('First name').fill('Inline')
+      await dialog.getByLabel('Last name').fill('Contact')
+      await dialog.getByLabel('Email', { exact: true }).fill('invalid')
+      await dialog.getByRole('button', { name: 'Create and add contact', exact: true }).click()
+      await expectFieldMessage(dialog, 'cc-new-email', 'Enter an email address in the correct format, like name@example.com')
+      await dialog.getByLabel('Email', { exact: true }).fill('inline@example.com')
+      await dialog.getByRole('button', { name: 'Create and add contact', exact: true }).click()
+      await dialog.waitFor({ state: 'hidden' })
+      const table = page.getByRole('table', { name: 'Customer contacts', exact: true })
+      await expectText(table, 'Inline Contact')
+      const contact = await page.evaluate(keys => {
+        const db = JSON.parse(localStorage.getItem(keys.db))
+        const matches = db.contacts.filter(c => c.email === 'inline@example.com')
+        return { count: matches.length, id: matches[0]?.id, linked: db.opportunities.find(o => o.id === 'opp-2406').customerContactIds }
+      }, STORAGE_KEYS)
+      assert.equal(contact.count, 1)
+      assert.deepEqual(contact.linked, [contact.id])
+      await table.getByRole('button', { name: 'Remove Inline Contact' }).click()
+      await picker.getByLabel('Add an existing contact').selectOption(contact.id)
+      await picker.getByRole('button', { name: 'Add contact', exact: true }).click()
+      await expectText(table, 'Inline Contact')
+      await goto(details('opp-2406'))
+      await expectText(page.getByRole('table', { name: 'Customer contacts', exact: true }), 'Inline Contact')
+    },
+  })),
+  {
+    name: 'inline contact panel supports narrow layouts, expanded labels and both text directions',
+    role: 'partner-admin',
+    viewport: { width: 390, height: 844 },
+    async run({ page, goto }) {
+      await goto(details('opp-2406'))
+      await page.getByRole('button', { name: 'Create and add contact', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Create customer contact' })
+      for (const dir of ['ltr', 'rtl']) {
+        await page.evaluate(dir => {
+          document.documentElement.dir = dir
+          for (const provider of document.querySelectorAll('.fui-FluentProvider')) provider.dir = dir
+        }, dir)
+        const first = dialog.getByLabel('First name')
+        await first.fill('Alex Morgan')
+        assert.equal(await first.getAttribute('dir'), 'auto')
+        await first.fill('')
+        assert.equal(await first.evaluate(el => getComputedStyle(el).direction), dir)
+        assert.equal(await dialog.getByLabel('Email', { exact: true }).getAttribute('dir'), 'ltr')
+        assert.equal(await dialog.getByLabel('Business phone').getAttribute('dir'), 'ltr')
+        const geometry = await dialog.evaluate(async element => {
+          await Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished))
+          const label = element.querySelector('label[for="cc-new-first"]')
+          label.textContent = 'First name of the customer contact who will collaborate on this opportunity'
+          const controls = [...element.querySelectorAll('input,select,button,label')].map(control => {
+            const rect = control.getBoundingClientRect()
+            return { left: rect.left, right: rect.right }
+          })
+          return { controls, viewport: innerWidth, overflow: element.scrollWidth - element.clientWidth }
+        })
+        assert.ok(geometry.controls.every(rect => rect.left >= -1 && rect.right <= geometry.viewport + 1), JSON.stringify(geometry))
+        assert.ok(geometry.overflow <= 1, JSON.stringify(geometry))
+      }
+    },
+  },
+  {
+    name: 'inline contact creation preserves seller and closed-opportunity restrictions',
+    role: 'partner-admin',
+    async run({ page, goto }) {
+      await goto(details('opp-2406'))
+      await page.evaluate(keys => localStorage.setItem(keys.role, JSON.stringify('partner-seller')), STORAGE_KEYS)
+      await goto(details('opp-2404'))
+      await expectH1(page, 'Cloud migration – phase 1')
+      assert.equal(await page.getByRole('button', { name: 'Create and add contact', exact: true }).count(), 0)
+      await page.evaluate(keys => localStorage.setItem(keys.role, JSON.stringify('partner-admin')), STORAGE_KEYS)
+      await goto(details('opp-2409'))
+      await expectH1(page, 'Field service mobile app')
+      assert.equal(await page.getByRole('button', { name: 'Create and add contact', exact: true }).count(), 0)
+      assert.equal(await page.getByRole('form', { name: 'Add customer contact' }).count(), 0)
+    },
+  },
+  ...[
+    { firstName: '', lastName: '', enteredFirst: '  Alex  ', enteredLast: '  Morgan  ', expectedFirst: 'Alex' },
+    { firstName: 'Alex', lastName: '   ', enteredLast: '  Morgan  ', expectedFirst: 'Alex' },
+    { firstName: ' ', lastName: 'Morgan', enteredFirst: '', expectedFirst: ' ' },
+    { firstName: 'Alex', lastName: 'Morgan', expectedFirst: 'Alex' },
+  ].map(({ firstName, lastName, enteredFirst, enteredLast, expectedFirst }) => ({
+    name: `partner application completes only missing names (${JSON.stringify([firstName, lastName])}) and persists after reload`,
+    role: 'non-partner',
+    async run({ page, goto }) {
+      await goto('/profile/register-to-be-a-partner/')
+      await expectH1(page, 'Register to be a partner')
+      await page.evaluate(
+        ({ key, firstName, lastName }) => {
+          const db = JSON.parse(localStorage.getItem(key))
+          Object.assign(db.contacts.find(c => c.id === 'c-taylor'), { firstName, lastName })
+          localStorage.setItem(key, JSON.stringify(db))
+        },
+        { key: STORAGE_KEYS.db, firstName, lastName },
+      )
+      await page.reload()
+      await expectH1(page, 'Register to be a partner')
+      assert.equal(await page.locator('#app-first').count(), firstName.trim() ? 0 : 1)
+      assert.equal(await page.locator('#app-last').count(), lastName.trim() ? 0 : 1)
+      await page.locator('#app-org').fill('Northstar Solutions')
+      await page.locator('#app-website').fill('https://northstar.example.com')
+      await page.locator('#app-competencies').fill('Beverage equipment')
+      if (!lastName.trim()) {
+        await page.locator('#app-last').fill('   ')
+        await page.getByRole('button', { name: 'Submit application', exact: true }).click()
+        await expectFieldMessage(page, 'app-last', 'Enter last name')
+      }
+      if (enteredFirst !== undefined) await page.locator('#app-first').fill(enteredFirst)
+      if (enteredLast !== undefined) await page.locator('#app-last').fill(enteredLast)
+      await page.getByRole('button', { name: 'Submit application', exact: true }).click()
+      await expectText(page, 'Application submitted')
+      await page.reload()
+      await expectText(page, 'Application submitted')
+      const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).contacts.find(c => c.id === 'c-taylor'), STORAGE_KEYS.db)
+      assert.equal(saved.firstName, expectedFirst)
+      assert.equal(saved.lastName, 'Morgan')
+      assert.equal(saved.application.organizationName, 'Northstar Solutions')
+      assert.equal(saved.application.status, 'Submitted')
+    },
+  })),
   {
     name: 'partner-admin accepts a distributed opportunity -> details page, then in Managed list',
     role: 'partner-admin',
