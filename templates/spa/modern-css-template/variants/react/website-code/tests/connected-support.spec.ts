@@ -438,21 +438,23 @@ test.describe('direct knowledge links', () => {
   })
 })
 
-async function prepareCase(page: Page, description = 'New customer question') {
+async function prepareCase(page: Page, description = 'New customer question', product = '') {
   await page.goto('/?data=dataverse')
   await expect(page.locator('.hero-actions')).toBeVisible()
   await page.locator('.hero-actions').getByRole('button', { name: 'Report an issue' }).click()
   const dialog = page.getByRole('dialog', { name: 'Report an issue', exact: true })
-  await dialog.getByLabel('What do you need help with?').fill(description)
+  if (product) await dialog.getByLabel('Product (optional)').selectOption(product)
+  await dialog.getByRole('button', { name: 'Continue' }).click()
   await dialog.getByLabel('How is this affecting you?').selectOption('I have a question')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByLabel('What do you need help with?').fill(description)
   await dialog.getByRole('button', { name: 'Check for matches' }).click()
   return dialog
 }
 
 test('case creation posts once through Web API with Web origin, binds the session customer and fetches the confirmed record', async ({ page }) => {
   const calls = await mockSupport(page)
-  const dialog = await prepareCase(page)
-  await dialog.getByLabel('Product (optional)').selectOption(productId)
+  const dialog = await prepareCase(page, 'New customer question', productId)
   await dialog.getByRole('button', { name: 'Submit case', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/cases/${fileId}$`))
   await expect(page.locator('h1')).toHaveText('New customer question')
@@ -487,10 +489,14 @@ test('Web API creation accepts the exact combined limit and the OData entity hea
 
 test('Web API creation rejects an over-limit draft without issuing a write', async ({ page }) => {
   const calls = await mockSupport(page)
-  const description = 'x'.repeat(1899 - '\n\nBusiness impact: I have a question'.length)
+  const description = 'x'.repeat(1898 - '\n\nBusiness impact: I have a question'.length)
   const dialog = await prepareCase(page, description)
+  await dialog.getByRole('button', { name: 'Change impact' }).click()
+  await dialog.getByLabel('How is this affecting you?').selectOption('Service is impaired')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
   await expect(dialog.getByRole('button', { name: 'Submit case', exact: true })).toHaveCount(0)
-  await expect(dialog.getByText('The case description and selected impact must fit within 1,898 characters.')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Check for matches' })).toBeDisabled()
+  await expect(dialog.getByText('Shorten the description before continuing.', { exact: false })).toBeVisible()
   await expect(dialog.getByLabel('What do you need help with?')).toHaveValue(description)
   expect(calls.filter(call => call.method === 'POST')).toHaveLength(0)
 })
@@ -511,6 +517,7 @@ for (const [name, options, message] of [
     const dialog = await prepareCase(page)
     await dialog.getByRole('button', { name: 'Submit case', exact: true }).click()
     await expect(dialog.getByRole('alert')).toContainText(message)
+    await dialog.getByRole('button', { name: 'Change details' }).click()
     await expect(dialog.getByLabel('What do you need help with?')).toHaveValue('New customer question')
     await expect(page).not.toHaveURL(new RegExp(`/cases/${fileId}$`))
     expect(calls.filter(call => call.method === 'POST' && call.path === '/_api/incidents')).toHaveLength(1)
