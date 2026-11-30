@@ -75,7 +75,7 @@ import {
   type PurchaseTimeframe,
 } from '../../data/types'
 import { canViewOpportunity, customerAccounts, customerContacts, partnerContacts } from '../../lib/access'
-import { addDays, CURRENCY, formatCurrency, formatDate, fullName, newId, todayIso } from '../../lib/format'
+import { addDays, CURRENCY, daysUntil, formatCurrency, formatDate, fullName, newId, todayIso } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { InlineFeedback } from '../../components/InlineFeedback'
 import { useInlineFeedback } from '../../hooks/useInlineFeedback'
@@ -104,7 +104,7 @@ import { useProductCatalog } from '../../services/useProductCatalog'
 import { catalogPrice, eligibleUnits } from '../../services/productCatalog'
 import { OpportunityLoadError } from '../../services/opportunitiesView'
 import { NoAccess, Numeric } from './OppParts'
-import { ACTIVE_REG_STATUSES, CLOSED_OPP_STATUSES, LIVE_ACTION_MESSAGES, OPEN_OPP_STATUSES, OPP_ROUTES, accountName, contactName, daysUntil, registrationsFor } from './oppUtils'
+import { ACTIVE_REG_STATUSES, CLOSED_OPP_STATUSES, LIVE_ACTION_MESSAGES, OPEN_OPP_STATUSES, OPP_ROUTES, accountName, contactName, registrationsFor } from './oppUtils'
 
 /** Pending-action key for a panel's "Add" form; row actions use the record id. */
 const ADD_KEY = 'add'

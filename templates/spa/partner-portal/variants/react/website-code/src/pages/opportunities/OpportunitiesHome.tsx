@@ -5,7 +5,7 @@ import type { Opportunity } from '../../data/types'
 import { Container } from '../../components/Layout'
 import { ButtonLink, PageHeader, useRouterNavigate } from '../../components/ui'
 import { can, distributedOpportunities, managedOpportunities } from '../../lib/access'
-import { formatCompactCurrency, todayIso } from '../../lib/format'
+import { formatCompactCurrency } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { PageSkeleton } from '../../components/skeletons'
 import { loadOpportunityRows } from '../../services/opportunities'
@@ -13,8 +13,8 @@ import { useLiveLoad } from '../../services/useLiveLoad'
 import { useRoutePreload } from '../../hooks/useRoutePreload'
 import { OpportunityLoadError } from '../../services/opportunitiesView'
 import { FigureStrip, type GlanceFigure } from '../home/PipelineGlance'
-import { AttentionPanel, WorkTabs, type AttentionItem, type WorkTab } from '../home/DashboardWork'
-import { daysUntil, isClosed, sumRevenue } from '../home/pipeline'
+import { AttentionPanel, WorkTabs, type WorkTab } from '../home/DashboardWork'
+import { closesWithin30Days, isClosed, opportunityDeadlines, sumRevenue } from '../home/pipeline'
 import { ACTIVE_REG_STATUSES, OPP_ROUTES, detailsRoute, managedRoute } from './oppUtils'
 
 const MIDDOT = '\u00B7'
@@ -87,60 +87,38 @@ export default function OpportunitiesHome() {
   const wonRevenue = sumRevenue(won)
   const lostRevenue = sumRevenue(lost)
   // Same windows as Home so the two pages agree: respond within 7 days, close within 30.
-  const soonDistributed = distributed.filter(o => o.expiryDate && daysUntil(o.expiryDate) <= 7)
-  const closingSoon = open.filter(o => daysUntil(o.estCloseDate) <= 30).sort((a, b) => a.estCloseDate.localeCompare(b.estCloseDate))
+  const { attention, responseHint, responseDue } = opportunityDeadlines(distributed, regs)
+  const closingSoon = open.filter(closesWithin30Days).sort((a, b) => a.estCloseDate.localeCompare(b.estCloseDate))
 
   const figures: GlanceFigure[] = [
     ...(canDistributed
       ? [{
           label: 'Awaiting your response',
           value: String(distributed.length),
-          hint: `${soonDistributed.length} ${soonDistributed.length === 1 ? 'expires' : 'expire'} within 7 days`,
+          hint: responseHint,
           to: OPP_ROUTES.distributed,
-          warn: soonDistributed.length > 0,
+          warn: responseDue,
         }]
       : []),
-    { label: 'Open pipeline', value: formatCompactCurrency(sumRevenue(open)), hint: `${plural(open.length, 'open opportunity', 'open opportunities')}`, to: managedRoute() },
+    { label: 'Open pipeline', value: formatCompactCurrency(sumRevenue(open)), hint: plural(open.length, 'open opportunity', 'open opportunities'), to: managedRoute({ view: 'combined' }) },
     {
       label: 'Closing in 30 days',
       value: String(closingSoon.length),
       hint: `${formatCompactCurrency(sumRevenue(closingSoon))} estimated revenue`,
-      to: managedRoute(),
       warn: closingSoon.length > 0,
     },
     {
       label: 'Win rate',
       value: wonRevenue + lostRevenue > 0 ? `${Math.round((wonRevenue / (wonRevenue + lostRevenue)) * 100)}%` : EM_DASH,
       hint: `${won.length} won ${MIDDOT} ${lost.length} lost, by revenue`,
-      to: managedRoute({ status: 'won' }),
     },
     {
       label: 'Active registrations',
       value: String(activeRegs.length),
       hint: expiringRegs.length ? `${expiringRegs.length} expiring ${MIDDOT} extend to keep protection` : 'Protecting your partner-sourced deals',
-      to: managedRoute(),
       warn: expiringRegs.length > 0,
     },
   ]
-
-  const attention: AttentionItem[] = [
-    ...soonDistributed.map(o => ({
-      key: o.id,
-      type: 'Distributed opportunity expires',
-      headline: o.topic,
-      to: OPP_ROUTES.summary(o.id),
-      action: 'Review opportunity',
-      deadline: o.expiryDate!,
-    })),
-    ...expiringRegs.map(r => ({
-      key: r.id,
-      type: 'Deal registration expiring',
-      headline: r.name,
-      to: OPP_ROUTES.details(r.opportunityId),
-      action: 'Extend registration',
-      deadline: r.expirationDate ?? todayIso(),
-    })),
-  ].sort((a, b) => a.deadline.localeCompare(b.deadline))
 
   const regExpiry = (o: Opportunity) =>
     activeRegs.filter(r => r.opportunityId === o.id).map(r => r.expirationDate).filter(Boolean).sort()[0]
@@ -259,7 +237,7 @@ export default function OpportunitiesHome() {
         <AttentionPanel
           items={attention}
           idPrefix="opp-attention"
-          empty="Nothing is due. Distributed opportunities and deal registrations that expire within 7 days will show here."
+          empty="No deadlines need attention. Past-due responses, leads due within 7 days and registrations marked Expiring appear here."
         />
         <WorkTabs tabs={tabs} label="Opportunity lists" idPrefix="opp-work" />
       </div>

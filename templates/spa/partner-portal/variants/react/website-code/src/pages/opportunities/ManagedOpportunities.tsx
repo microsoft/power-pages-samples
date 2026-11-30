@@ -1,5 +1,5 @@
 import { useDeferredValue } from 'react'
-import { Field, SearchBox, Text, ToggleButton, makeStyles, mergeClasses, shorthands, tokens } from '@fluentui/react-components'
+import { Field, SearchBox, Select, Text, ToggleButton, makeStyles, mergeClasses, shorthands, tokens } from '@fluentui/react-components'
 import { Add20Regular, ArrowDownload20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
 import { DataTable, type Column } from '../../components/DataTable'
@@ -17,6 +17,7 @@ import { loadOpportunityListFresh } from '../../services/opportunities'
 import { asLoad, useLiveLoad } from '../../services/useLiveLoad'
 import { OpportunityLoadError } from '../../services/opportunitiesView'
 import { Numeric } from './OppParts'
+import { closePeriod, inPeriod } from '../home/pipeline'
 import {
   OPP_ROUTES,
   OPP_STATUS_FILTERS,
@@ -32,7 +33,9 @@ import {
 } from './oppUtils'
 import { useOpportunityList, withListQuery } from './useOpportunityList'
 
-type View = 'managed' | 'collaborative'
+type View = 'managed' | 'collaborative' | 'combined'
+
+const viewLabels = { managed: 'Managed', collaborative: 'Collaborative', combined: 'Managed and shared' }
 
 const useStyles = makeStyles({
   toolbar: {
@@ -87,7 +90,9 @@ export default function ManagedOpportunities() {
   const load = useLiveLoad('opps:managed', asLoad(signal => loadOpportunityListFresh('managed', sellerId, signal)))
   const { params, update, setQuery, navigation } = useOpportunityList()
   const createTo = withListQuery(OPP_ROUTES.create, params)
-  const view: View = params.get('view') === 'collaborative' ? 'collaborative' : 'managed'
+  const viewParam = params.get('view')
+  const view: View = viewParam === 'collaborative' || viewParam === 'combined' ? viewParam : 'managed'
+  const period = closePeriod(params.get('period'))
   const statusParam = params.get('status')
   const status: OppStatusFilter = isStatusFilter(statusParam) ? statusParam : 'open'
   const query = params.get('q') ?? ''
@@ -104,15 +109,16 @@ export default function ManagedOpportunities() {
     setQuery('')
   }
 
-  const all = managedOpportunities(db, session).filter(o => matchesOpportunity(db, o, applied))
-  const inView = (v: View) => all.filter(o => (v === 'collaborative' ? o.collaboration : !o.collaboration))
-  const managed = inView('managed').filter(o => matchesStatusFilter(o, status))
-  const collaborative = inView('collaborative').filter(o => matchesStatusFilter(o, status))
-  const rows = view === 'managed' ? managed : collaborative
-  const statusCount = (f: OppStatusFilter) => inView(view).filter(o => matchesStatusFilter(o, f)).length
+  const all = inPeriod(managedOpportunities(db, session), period.id).filter(o => matchesOpportunity(db, o, applied))
+  const inView = (o: Opportunity, v: View) => v === 'combined' || (v === 'collaborative' ? o.collaboration : !o.collaboration)
+  const inStatus = all.filter(o => matchesStatusFilter(o, status))
+  const inScope = all.filter(o => inView(o, view))
+  const rows = inStatus.filter(o => inView(o, view))
+  const statusCounts = OPP_STATUS_FILTERS.map(f => ({ ...f, count: inScope.filter(o => matchesStatusFilter(o, f.id)).length }))
+  const filters = statusCounts.filter(f => (view === 'combined' && f.count > 0) || f.id === status || ['all', 'open', 'won', 'lost'].includes(f.id))
   const statusLabel = OPP_STATUS_FILTERS.find(f => f.id === status)?.label ?? 'All'
   // An export result describes the current view and filters; it clears when they change.
-  const exported = useInlineFeedback({ view, status, applied })
+  const exported = useInlineFeedback({ view, status, applied, period: period.id })
 
   const topic: Column<Opportunity> = {
     key: 'topic',
@@ -121,6 +127,7 @@ export default function ManagedOpportunities() {
     render: o => (
       <>
         <AppLink to={withListQuery(detailsRoute(o), params)} inline>{o.topic}</AppLink>
+        {view === 'combined' && o.collaboration && <small className="block text-muted">Shared opportunity</small>}
         {o.referenceCode && <small className="block text-muted font-mono">{o.referenceCode}</small>}
       </>
     ),
@@ -148,7 +155,7 @@ export default function ManagedOpportunities() {
     createdOnColumn<Opportunity>(),
   ]
   const columns = view === 'managed' ? managedColumns : [...base, createdOnColumn<Opportunity>()]
-  const viewName = view === 'managed' ? 'managed' : 'collaborative'
+  const viewName = viewLabels[view].toLowerCase()
 
   const exportCsv = () => {
     if (rows.length === 0) {
@@ -165,7 +172,7 @@ export default function ManagedOpportunities() {
       r.push(formatDateNumeric(o.createdOn))
       return r
     })
-    downloadCsv(view === 'managed' ? 'Managed opportunities.csv' : 'Collaborative opportunities.csv', header, data)
+    downloadCsv(`${viewLabels[view]} opportunities.csv`, header, data)
     exported.show(`Exported ${rows.length} ${statusLabel === 'All' ? '' : `${statusLabel.toLowerCase()} `}${viewName} ${rows.length === 1 ? 'opportunity' : 'opportunities'} to CSV.`)
   }
 
@@ -205,7 +212,9 @@ export default function ManagedOpportunities() {
         title="Managed opportunities"
         eyebrow="Opportunities"
         breadcrumbs={[{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Managed opportunities' }]}
-        description={view === 'collaborative'
+        description={view === 'combined'
+          ? 'Deals you can access across managed and collaborative opportunities. Shared deals open in their read-only view.'
+          : view === 'collaborative'
           ? 'Deals shared with your organization. Open a topic to review the details or add a note; the owning partner manages the deal.'
           : 'Deals your organization has accepted or created. Open a topic to see its next steps, or choose Collaborative for shared deals.'}
         actions={
@@ -227,10 +236,12 @@ export default function ManagedOpportunities() {
         value={view}
         onChange={v => updateParams({ view: v })}
         tabs={[
-          { id: 'managed', label: 'Managed', count: managed.length },
-          { id: 'collaborative', label: 'Collaborative', count: collaborative.length },
+          { id: 'managed', label: viewLabels.managed, count: inStatus.filter(o => !o.collaboration).length },
+          { id: 'collaborative', label: viewLabels.collaborative, count: inStatus.filter(o => o.collaboration).length },
+          { id: 'combined', label: viewLabels.combined, count: inStatus.length },
         ]}
       />
+      {period.id !== 'all' && <p className="mb-4">Close date: <strong>{period.label}</strong>. <Button size="sm" variant="ghost" onClick={() => update({ period: undefined, page: undefined })}>Show all close dates</Button></p>}
       <div className={styles.toolbar}>
         <div role="search" className={styles.searchField}>
           <Field label={{ children: 'Search by topic, customer or reference', htmlFor: 'opp-search', className: styles.searchLabel }} hint="Use * as a wildcard, for example Cloud*">
@@ -241,13 +252,19 @@ export default function ManagedOpportunities() {
           <Text id="opp-status-label" className={styles.filterLabel}>
             Status
           </Text>
-          <div className={styles.filters}>
-            {OPP_STATUS_FILTERS.map(f => (
+          {view === 'combined' ? (
+            <Select aria-labelledby="opp-status-label" value={status} onChange={(_, { value }) => {
+              if (isStatusFilter(value)) updateParams({ status: value })
+            }}>
+              {filters.map(f => <option key={f.id} value={f.id}>{f.label} ({f.count})</option>)}
+            </Select>
+          ) : <div className={styles.filters}>
+            {filters.map(f => (
               <ToggleButton key={f.id} checked={status === f.id} className={mergeClasses(styles.filter, status === f.id && styles.filterOn)} onClick={() => updateParams({ status: f.id })}>
-                {f.label} ({statusCount(f.id)})
+                {f.label} ({f.count})
               </ToggleButton>
             ))}
-          </div>
+          </div>}
         </div>
         <div className={styles.export}>
           <Button onClick={exportCsv} icon={<ArrowDownload20Regular />}>
@@ -262,7 +279,7 @@ export default function ManagedOpportunities() {
       <div id="opp-worklist">
       <DataTable
         key={view}
-        caption={`${view === 'managed' ? 'Managed' : 'Collaborative'} opportunities, ${statusLabel.toLowerCase()}`}
+        caption={`${viewLabels[view]} opportunities, ${statusLabel.toLowerCase()}`}
         columns={columns}
         rows={rows}
         rowKey={o => o.id}

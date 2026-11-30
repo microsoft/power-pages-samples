@@ -1,5 +1,5 @@
-import { useState, type ReactElement } from 'react'
-import { useNavigate } from 'react-router-dom'
+import type { ReactElement } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Body1,
   Body1Strong,
@@ -31,7 +31,7 @@ import {
 } from '@fluentui/react-icons'
 import { useApp } from '../store/AppStore'
 import { can, distributedOpportunities, managedOpportunities, PARTNER_ROLES, ROLE_LABELS } from '../lib/access'
-import { formatCompactCurrency, formatDate, todayIso } from '../lib/format'
+import { formatCompactCurrency, formatDate } from '../lib/format'
 import type { Opportunity } from '../data/types'
 import HeroBackdrop from '../components/HeroBackdrop'
 import { APPLICATION_REVIEW_TIME } from '../lib/program'
@@ -39,15 +39,15 @@ import { Container } from '../components/Layout'
 import { Alert, Button, ButtonLink, StatusBadge, useIsNarrow, usePageTitle } from '../components/ui'
 import { PageSkeleton } from '../components/skeletons'
 import { PageTour } from '../components/PageTour'
-import { loadDashboard } from '../services/loaders'
+import { loadOpportunityRows } from '../services/opportunities'
 import { useLiveLoad } from '../services/useLiveLoad'
 import { useRoutePreload } from '../hooks/useRoutePreload'
 import { ON_NAVY_FG, SHELL_TEXT_MUTED, withAlpha } from '../theme/fluentTheme'
 import { HERO_NAVY, LinkCard, ON_NAVY_VARS, useOnNavyButtonStyles } from './program/ProgramHero'
 import { detailsRoute, managedRoute, OPP_ROUTES } from './opportunities/oppUtils'
-import { CLOSE_PERIODS, daysUntil, inPeriod, isClosed, sumRevenue, type ClosePeriod } from './home/pipeline'
+import { closePeriod, closesWithin30Days, inPeriod, isClosed, opportunityDeadlines, sumRevenue, type ClosePeriod } from './home/pipeline'
 import { PipelineGlance, type GlanceFigure } from './home/PipelineGlance'
-import { AttentionPanel, WorkTabs, type AttentionItem, type WorkTab } from './home/DashboardWork'
+import { AttentionPanel, WorkTabs, type WorkTab } from './home/DashboardWork'
 import { PipelineTrends } from './home/PipelineTrends'
 
 export default function Home() {
@@ -395,11 +395,19 @@ interface QuickAction {
 function Dashboard() {
   const preload = useRoutePreload()
   const { db, session, mode } = useApp()
-  const load = useLiveLoad('home:dashboard', signal => loadDashboard('rows', signal))
+  const sellerId = session.role === 'partner-seller' ? session.contact?.id : undefined
+  const load = useLiveLoad('home:dashboard', signal => loadOpportunityRows(sellerId, signal))
   const styles = useDashStyles()
   const navigate = useNavigate()
   const isNarrow = useIsNarrow()
-  const [period, setPeriod] = useState<ClosePeriod>('all')
+  const [params, setParams] = useSearchParams()
+  const { id: period, phrase } = closePeriod(params.get('period'))
+  const setPeriod = (value: ClosePeriod) => {
+    const next = new URLSearchParams(params)
+    if (value === 'all') next.delete('period')
+    else next.set('period', value)
+    setParams(next, { replace: true, flushSync: true })
+  }
   const canDistributed = can(session.role, 'distributed')
   const distributed = distributedOpportunities(db, session)
   const managed = managedOpportunities(db, session)
@@ -410,67 +418,40 @@ function Dashboard() {
   const scoped = inPeriod(all, period)
   const scopedIds = new Set(scoped.map(o => o.id))
   const scopedRegs = myRegs.filter(r => scopedIds.has(r.opportunityId))
-  const phrase = CLOSE_PERIODS.find(p => p.id === period)?.phrase ?? ''
   const scopedOpen = scoped.filter(o => !isClosed(o))
   const won = sumRevenue(scoped.filter(o => o.status === 'Won'))
   const lost = sumRevenue(scoped.filter(o => o.status === 'Lost'))
 
   // Deadlines are always "from today", independent of the period.
   const openAll = all.filter(o => !isClosed(o))
-  const soonDistributed = distributed.filter(o => o.expiryDate && daysUntil(o.expiryDate) <= 7)
-  const expiringRegs = myRegs.filter(r => r.status === 'Expiring')
-  const closingSoon = managed
-    .filter(o => !isClosed(o) && daysUntil(o.estCloseDate) <= 30)
-    .sort((a, b) => a.estCloseDate.localeCompare(b.estCloseDate))
-
-  const attention: AttentionItem[] = [
-    ...soonDistributed.map(o => ({
-      key: o.id,
-      type: 'Distributed opportunity expires',
-      headline: o.topic,
-      to: OPP_ROUTES.summary(o.id),
-      action: 'Review opportunity',
-      deadline: o.expiryDate!,
-    })),
-    ...expiringRegs.map(r => ({
-      key: r.id,
-      type: 'Deal registration expiring',
-      headline: r.name,
-      to: OPP_ROUTES.details(r.opportunityId),
-      action: 'Extend registration',
-      deadline: r.expirationDate ?? todayIso(),
-    })),
-  ].sort((a, b) => a.deadline.localeCompare(b.deadline))
-  const dueThisWeek = attention.filter(a => daysUntil(a.deadline) <= 7).length
+  const { attention, overdue, upcoming, responseHint, responseDue } = opportunityDeadlines(distributed, myRegs)
+  const closingSoon = managed.filter(closesWithin30Days).sort((a, b) => a.estCloseDate.localeCompare(b.estCloseDate))
 
   const figures: GlanceFigure[] = [
-    { label: 'Total pipeline', value: formatCompactCurrency(sumRevenue(scoped)), hint: plural(scoped.length, 'opportunity', 'opportunities'), to: managedRoute({ status: 'all' }) },
+    { label: 'Total pipeline', value: formatCompactCurrency(sumRevenue(scoped)), hint: plural(scoped.length, 'opportunity', 'opportunities') },
     {
       label: 'Open pipeline',
       value: formatCompactCurrency(sumRevenue(scopedOpen)),
       hint: `${scopedOpen.length} open ${MIDDOT} ${scoped.length ? Math.round((sumRevenue(scopedOpen) / Math.max(1, sumRevenue(scoped))) * 100) : 0}% of total`,
-      to: managedRoute(),
     },
     {
       label: 'Win rate',
       value: won + lost > 0 ? `${Math.round((won / (won + lost)) * 100)}%` : EM_DASH,
       hint: won + lost > 0 ? 'Won ÷ (won + lost), by revenue' : 'No won or lost opportunities yet',
-      to: managedRoute({ status: 'won' }),
     },
     ...(canDistributed
       ? [{
           label: 'Awaiting acceptance',
           value: String(distributed.length),
-          hint: `${soonDistributed.length} ${soonDistributed.length === 1 ? 'expires' : 'expire'} within 7 days`,
+          hint: responseHint,
           to: OPP_ROUTES.distributed,
-          warn: distributed.length > 0,
+          warn: responseDue,
         }]
       : []),
     {
       label: 'Closing in 30 days',
       value: String(closingSoon.length),
       hint: `${formatCompactCurrency(sumRevenue(closingSoon))} in open opportunities`,
-      to: managedRoute(),
       warn: closingSoon.length > 0,
     },
   ]
@@ -544,13 +525,8 @@ function Dashboard() {
             Welcome back, {session.contact?.firstName}
           </Title2>
           <Body1 as="p" className={styles.lead}>
-            {dueThisWeek > 0 ? (
-              <>
-                You have <span className={styles.leadStrong}>{plural(dueThisWeek, 'deadline', 'deadlines')} this week</span> and{' '}
-              </>
-            ) : (
-              'No deadlines this week. You have '
-            )}
+            {overdue > 0 && <><span className={styles.leadStrong}>{plural(overdue, 'overdue deadline', 'overdue deadlines')}</span>. </>}
+            {upcoming ? `${plural(upcoming, 'deadline', 'deadlines')} due within 7 days.` : 'No deadlines due within 7 days.'} You have{' '}
             <span className={styles.leadStrong}>{formatCompactCurrency(sumRevenue(openAll))}</span> in open pipeline
             {session.role === 'partner-seller' ? ', across opportunities assigned to you or shared with your organization.' : '.'}
           </Body1>
@@ -593,7 +569,7 @@ function Dashboard() {
           : 'Find an accepted or partner-created deal in Managed, or switch to Collaborative for deals shared with your organization.',
           target: 'partner-work', link: { label: 'Tour managed opportunities', to: `${OPP_ROUTES.managed}?tour=1` } },
       ]} />
-      <PipelineGlance rows={scoped} regs={scopedRegs} period={period} onPeriodChange={setPeriod} figures={figures} canDistributed={canDistributed} />
+      <PipelineGlance rows={scoped} regs={scopedRegs} period={period} onPeriodChange={setPeriod} figures={figures} />
 
       <div id="partner-work" className={styles.work}>
         <AttentionPanel items={attention} />

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useRoutePreload } from '../../hooks/useRoutePreload'
 import {
   Body1,
@@ -34,7 +34,7 @@ export interface GlanceFigure {
   label: string
   value: string
   hint: string
-  to: string
+  to?: string
   /** Needs action: tinted so risk stands apart from size figures. */
   warn?: boolean
 }
@@ -196,7 +196,7 @@ const useStyles = makeStyles({
   },
   figure: { display: 'flex', backgroundColor: tokens.colorNeutralBackground1 },
   figureWarn: { backgroundColor: tokens.colorPaletteDarkOrangeBackground1 },
-  figureLink: {
+  figureBody: {
     display: 'flex',
     flexDirection: 'column',
     flex: 1,
@@ -204,9 +204,11 @@ const useStyles = makeStyles({
     ...shorthands.padding(tokens.spacingVerticalM, tokens.spacingHorizontalXL),
     color: tokens.colorNeutralForeground1,
     textDecorationLine: 'none',
+    '@media (max-width: 639.98px)': { ...shorthands.padding(tokens.spacingVerticalM, tokens.spacingHorizontalL) },
+  },
+  figureLink: {
     ':hover': { color: tokens.colorNeutralForeground1, textDecorationLine: 'none', backgroundColor: tokens.colorSubtleBackgroundHover },
     ':hover .figure-label': { textDecorationLine: 'underline' },
-    '@media (max-width: 639.98px)': { ...shorthands.padding(tokens.spacingVerticalM, tokens.spacingHorizontalL) },
   },
   figureLabel: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground2 },
   figureValue: { fontSize: tokens.fontSizeBase500, lineHeight: tokens.lineHeightBase500, fontWeight: tokens.fontWeightSemibold, fontVariantNumeric: 'tabular-nums' },
@@ -220,14 +222,12 @@ export function PipelineGlance({
   period,
   onPeriodChange,
   figures,
-  canDistributed,
 }: {
   rows: Opportunity[]
   regs: DealRegistration[]
   period: ClosePeriod
   onPeriodChange: (p: ClosePeriod) => void
   figures: GlanceFigure[]
-  canDistributed: boolean
 }) {
   const styles = useStyles()
   const id = useId()
@@ -290,13 +290,13 @@ export function PipelineGlance({
                 No opportunities {phrase}. Choose another close date range.
               </Body1>
             ) : (
-              <StatusBar slices={slices} value={value} fmt={fmt} total={total} hovered={hovered} onHover={setHovered} canDistributed={canDistributed} measure={measure} />
+              <StatusBar slices={slices} value={value} fmt={fmt} total={total} hovered={hovered} onHover={setHovered} period={period} measure={measure} />
             )}
             <RegistrationBar regs={regs} />
           </div>
 
           {slices.length > 0 && (
-            <StatusLegend slices={slices} measure={measure} hovered={hovered} onHover={setHovered} canDistributed={canDistributed} />
+            <StatusLegend slices={slices} measure={measure} hovered={hovered} onHover={setHovered} period={period} />
           )}
         </div>
 
@@ -314,18 +314,23 @@ export function FigureStrip({ figures, label, standalone = false }: { figures: G
   const styles = useStyles()
   return (
     <ul aria-label={label} className={mergeClasses(styles.figures, standalone && styles.figuresStandalone)} style={{ ['--figure-count' as string]: figures.length }}>
-      {figures.map((f, i) => (
-        <li key={f.label} className={mergeClasses(styles.figure, f.warn && styles.figureWarn, figures.length % 2 === 1 && i === figures.length - 1 && styles.figureWide)}>
-          <AppLink to={f.to} className={styles.figureLink}>
+      {figures.map((f, i) => {
+        const content = (
+          <>
             <Caption1 className={mergeClasses('figure-label', styles.figureLabel, f.warn && styles.warnText)}>
               {f.warn && <Warning16Regular aria-hidden="true" />}
               {f.label}
             </Caption1>
             <span className={styles.figureValue}>{f.value}</span>
             <Caption1 className={mergeClasses(styles.figureHint, f.warn && styles.warnText)}>{f.hint}</Caption1>
-          </AppLink>
-        </li>
-      ))}
+          </>
+        )
+        return (
+          <li key={f.label} className={mergeClasses(styles.figure, f.warn && styles.figureWarn, figures.length % 2 === 1 && i === figures.length - 1 && styles.figureWide)}>
+            {f.to ? <AppLink to={f.to} className={mergeClasses(styles.figureBody, styles.figureLink)}>{content}</AppLink> : <div className={styles.figureBody}>{content}</div>}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -337,7 +342,7 @@ function StatusBar({
   total,
   hovered,
   onHover,
-  canDistributed,
+  period,
   measure,
 }: {
   slices: StatusSlice[]
@@ -346,11 +351,10 @@ function StatusBar({
   total: number
   hovered: string | null
   onHover: (name: string | null) => void
-  canDistributed: boolean
+  period: ClosePeriod
   measure: Measure
 }) {
   const styles = useStyles()
-  const navigate = useNavigate()
   const [ref, barWidth] = useElementWidth<HTMLDivElement>()
   const totalRevenue = slices.reduce((a, s) => a + s.revenue, 0)
   const groups = [
@@ -388,8 +392,7 @@ function StatusBar({
                     dim={!!hovered && hovered !== s.name}
                     onEnter={() => onHover(s.name)}
                     onLeave={() => onHover(null)}
-                    onClick={() => navigate(statusHref(s.name, canDistributed))}
-                    to={statusHref(s.name, canDistributed)}
+                    to={statusHref(s.name, period)}
                   />
                 ))}
                 {g.items.map(s => {
@@ -428,7 +431,6 @@ function Segment({
   dim,
   onEnter,
   onLeave,
-  onClick,
   slim,
   to,
 }: {
@@ -439,28 +441,22 @@ function Segment({
   dim?: boolean
   onEnter?: () => void
   onLeave?: () => void
-  onClick?: () => void
   slim?: boolean
   to?: string
 }) {
   const styles = useStyles()
+  const props = {
+    className: mergeClasses(styles.seg, !!to && styles.segLink, dim && styles.segDim, slim && styles.stackSlim),
+    style: { width: `${width}%`, ...seriesFill(color, hatched), color: readableOn(color) },
+    onMouseEnter: onEnter,
+    onMouseLeave: onLeave,
+  }
   const preload = useRoutePreload()
-  return (
-    <span
-      {...(to ? preload(to) : {})}
-      className={mergeClasses(styles.seg, onClick && styles.segLink, dim && styles.segDim, slim && styles.stackSlim)}
-      style={{ width: `${width}%`, ...seriesFill(color, hatched), color: readableOn(color) }}
-      onMouseEnter={onEnter}
-      onMouseLeave={onLeave}
-      onClick={onClick}
-    >
-      {label && (
-        <span className={mergeClasses(styles.segText, hatched && styles.segTextHatched)} style={hatched ? { backgroundColor: color } : undefined}>
-          {label}
-        </span>
-      )}
-    </span>
+  const content = label && (
+    <span className={mergeClasses(styles.segText, hatched && styles.segTextHatched)} style={hatched ? { backgroundColor: color } : undefined}>{label}</span>
   )
+  // The equivalent, fully labelled keyboard links are in the adjacent status table.
+  return to ? <Link {...props} {...preload(to)} to={to} tabIndex={-1} aria-hidden="true">{content}</Link> : <span {...props}>{content}</span>
 }
 
 function RegistrationBar({ regs }: { regs: DealRegistration[] }) {
@@ -505,13 +501,13 @@ function StatusLegend({
   measure,
   hovered,
   onHover,
-  canDistributed,
+  period,
 }: {
   slices: StatusSlice[]
   measure: Measure
   hovered: string | null
   onHover: (name: string | null) => void
-  canDistributed: boolean
+  period: ClosePeriod
 }) {
   const styles = useStyles()
   const totalRevenue = slices.reduce((a, s) => a + s.revenue, 0)
@@ -558,7 +554,7 @@ function StatusLegend({
                   >
                     <TableCell className={styles.legendCell}>
                       <span aria-hidden="true" className={styles.swatch} style={seriesFill(s.color, s.hatched)} />
-                      <AppLink to={statusHref(s.name, canDistributed)}>{s.name}</AppLink>
+                      <AppLink to={statusHref(s.name, period)}>{s.name}</AppLink>
                     </TableCell>
                     <TableCell className={styles.num}>{formatCompactCurrency(s.revenue)}</TableCell>
                     <TableCell className={styles.num}>{s.count}</TableCell>

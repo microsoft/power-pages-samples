@@ -16,7 +16,7 @@ import {
   fieldErrors,
   type FormError,
 } from '../../components/forms'
-import { Button, ButtonLink, PageHeader, Panel } from '../../components/ui'
+import { Button, ButtonLink, PageHeader, Panel, useMediaQuery } from '../../components/ui'
 import { PURCHASE_TIMEFRAMES, TERRITORIES, type PurchaseTimeframe } from '../../data/types'
 import { customerAccounts, partnerContacts } from '../../lib/access'
 import { CURRENCY, fullName, newId, todayIso } from '../../lib/format'
@@ -39,6 +39,7 @@ const useStyles = makeStyles({
 
 export default function CreateOpportunity() {
   const styles = useStyles()
+  const stacked = useMediaQuery('(max-width: 1023.98px)')
   const { db, session, mode, perform, notify } = useApp()
   const live = mode === 'live'
   const load = useLiveLoad('opp:create', signal => loadOpportunityWorkspace(null, {}, signal))
@@ -151,6 +152,34 @@ export default function CreateOpportunity() {
   if (live && load.status === 'error') return <OpportunityLoadError load={load} />
   if (live && load.status === 'loading') return <PageSkeleton variant="form" />
 
+  const progress = `${essentials.filter(f => f.filled).length} of ${essentials.length} required details supplied`
+  const checklist = (
+    <>
+      <p className="text-muted">Supply these three details to start the deal. Select a field to go to it.</p>
+      <ul className="my-3 flex flex-wrap gap-x-4 gap-y-1 lg:flex-col">
+        {essentials.map(({ id, label, filled }) => (
+          <li key={id}>
+            <button type="button" className="inline-flex items-center gap-2 min-h-11 text-teal-dark hover:underline lg:min-h-9"
+              onClick={e => {
+                const field = document.getElementById(id)
+                if (!field || field.matches(':disabled')) return
+                e.currentTarget.closest('details')?.removeAttribute('open')
+                field.focus()
+                field.scrollIntoView({ block: 'center' })
+              }}>
+              {filled ? <CheckmarkCircle20Filled aria-hidden="true" /> : <Circle20Regular aria-hidden="true" />}
+              {label}<span className="sr-only">: {filled ? 'supplied' : 'needed'}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!stacked && <p className="text-sm font-semibold" role="status">{progress}</p>}
+      <p className="mt-3 pt-3 border-t border-line text-muted">
+        Creating opens the deal in Managed opportunities. Add products and customer contacts there; deal registration is a separate action.
+      </p>
+    </>
+  )
+
   return (
     <Container>
       <PageHeader
@@ -183,30 +212,16 @@ export default function CreateOpportunity() {
       />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,48rem)_minmax(16rem,22rem)]">
         <aside className="lg:col-start-2 lg:row-start-1" aria-label="Creation checklist">
-          <Panel title="Before you create">
-            <p className="text-muted">Supply these three details to start the deal. Select a field to go to it.</p>
-            <ul className="my-3 flex flex-wrap gap-x-4 gap-y-1 lg:flex-col">
-              {essentials.map(({ id, label, filled }) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-2 min-h-9 text-teal-dark hover:underline"
-                    onClick={() => document.getElementById(id)?.focus()}
-                  >
-                    {filled ? <CheckmarkCircle20Filled aria-hidden="true" /> : <Circle20Regular aria-hidden="true" />}
-                    {label}
-                    <span className="sr-only">: {filled ? 'supplied' : 'needed'}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="text-sm font-semibold" role="status">
-              {essentials.filter(f => f.filled).length} of 3 required details supplied
-            </p>
-            <p className="mt-3 pt-3 border-t border-line text-muted">
-              Creating opens the deal in Managed opportunities. Add products and customer contacts there; deal registration is a separate action.
-            </p>
-          </Panel>
+          {stacked ? (
+            <Panel bodyClassName="p-0">
+              <details>
+                <summary className="min-h-12 cursor-pointer px-4 py-3 font-semibold text-teal-dark">
+                  <span aria-live="polite" aria-atomic="true">{progress}</span>
+                </summary>
+                <div className="border-t border-line p-4">{checklist}</div>
+              </details>
+            </Panel>
+          ) : <Panel title="Before you create">{checklist}</Panel>}
         </aside>
         <Panel className="lg:col-start-1 lg:row-start-1 min-w-0">
           <form noValidate onSubmit={submit}>

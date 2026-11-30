@@ -20,6 +20,7 @@ import { loadOpportunityListFresh } from '../../services/opportunities'
 import { asLoad, useLiveLoad } from '../../services/useLiveLoad'
 import { OpportunityLoadError } from '../../services/opportunitiesView'
 import { ExpiryCell, Numeric } from './OppParts'
+import { closePeriod, inPeriod } from '../home/pipeline'
 import { OPP_ROUTES, accountName, matchesOpportunity, useDistributedResponse, type DeclineInput } from './oppUtils'
 import { useOpportunityList, withListQuery } from './useOpportunityList'
 
@@ -140,10 +141,11 @@ export default function DistributedOpportunities() {
   const { accept, decline } = useDistributedResponse()
   const [accepting, setAccepting] = useState<Opportunity | null>(null)
   const [declining, setDeclining] = useState<Opportunity | null>(null)
-  const { params, setQuery, navigation } = useOpportunityList()
+  const { params, update, setQuery, navigation } = useOpportunityList()
+  const period = closePeriod(params.get('period'))
   const query = params.get('q') ?? ''
   const applied = useDeferredValue(query)
-  const rows = distributedOpportunities(db, session).filter(o => matchesOpportunity(db, o, applied))
+  const rows = inPeriod(distributedOpportunities(db, session), period.id).filter(o => matchesOpportunity(db, o, applied))
 
   if (mode === 'live' && load.status === 'error') return <OpportunityLoadError load={load} />
   if (mode === 'live' && load.status === 'loading') return <PageSkeleton variant="list" />
@@ -180,6 +182,7 @@ export default function DistributedOpportunities() {
         rows.length ? { title: 'Review before deciding', body: 'Open a topic to read the customer need and deal summary. Accepting moves it to Managed; declining returns it to Zava. Both actions ask for confirmation.' }
           : { title: applied.trim() ? 'No matching leads' : 'No response needed', body: applied.trim() ? 'Clear the search to see other leads available to your organization.' : 'Newly distributed leads appear here. Deals you have already accepted are in Managed opportunities.' },
       ]} />
+      {period.id !== 'all' && <p className="mb-4">Close date: <strong>{period.label}</strong>. <Button size="sm" variant="ghost" onClick={() => update({ period: undefined, page: undefined })}>Show all close dates</Button></p>}
       <Field className="max-w-sm mb-4" label="Search by topic, customer or reference">
         <SearchBox value={query} onChange={(_, data) => setQuery(data.value)} />
       </Field>

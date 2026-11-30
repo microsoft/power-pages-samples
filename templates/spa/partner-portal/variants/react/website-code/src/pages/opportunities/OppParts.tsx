@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
 import { Body1Strong, Caption1, Text, makeStyles, tokens } from '@fluentui/react-components'
 import { Alert, AppLink, StatusBadge } from '../../components/ui'
-import { formatDate } from '../../lib/format'
-import { daysUntil } from './oppUtils'
+import { daysUntil, deadlineWindow, formatDate } from '../../lib/format'
 
 const useStyles = makeStyles({
   daysLeft: { color: tokens.colorNeutralForeground2 },
@@ -33,19 +32,20 @@ export function NoAccess({
   )
 }
 
-/** Respond-by date; highlights opportunities expiring within 3 days. */
+/** Respond-by date, using the same upcoming window as the dashboard. */
 export function ExpiryCell({ date }: { date?: string }) {
   const styles = useStyles()
   const days = daysUntil(date)
   if (!date || days === undefined) return <span>—</span>
-  if (days < 0)
+  const window = deadlineWindow(days)
+  if (window === 'overdue')
     return (
       <span className="inline-flex flex-col gap-1">
         <span>{formatDate(date)}</span>
         <StatusBadge status="Past due" tone="red" />
       </span>
     )
-  if (days <= 3)
+  if (window === 'upcoming')
     return (
       <span className="inline-flex flex-col gap-1">
         <Body1Strong>{formatDate(date)}</Body1Strong>

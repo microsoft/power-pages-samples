@@ -113,7 +113,8 @@ function get() {
         '?$select=opportunityid,name,estimatedvalue,estimatedclosedate,actualclosedate,statecode,statuscode,' +
           'adx_expirydate,adx_partnercreated,adx_partnercollaboration,purchasetimeframe,_customerid_value,' +
           '_msa_partnerid_value,_msa_partneroppid_value,_adx_territoryid_value,createdon,modifiedon' +
-          '&$expand=customerid_account($select=accountid,name),adx_TerritoryId($select=territoryid,name)' +
+          '&$expand=customerid_account($select=accountid,name),adx_TerritoryId($select=territoryid,name),' +
+          'adx_opportunity_account($select=accountid)' +
           '&$filter=' +
           encodeURIComponent(oppFilter) +
           '&$orderby=modifiedon desc',

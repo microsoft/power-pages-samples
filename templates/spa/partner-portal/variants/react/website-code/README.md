@@ -4,7 +4,11 @@ This React + Vite project is the downloadable website-code variant of the [Partn
 
 The partner workspace supports Partner Admin, Partner Manager, and Partner Seller: customers, opportunities, deal registrations, and access administration. Public partner-program, authentication, and profile pages are retained. Unrecognized live web roles use non-partner pages and receive no partner capabilities.
 
-Choose **Take the site tour** on Home, **Tour this page** in the opportunity workflow, or **Replay site tour** in the footer. A `?tour=1` link opens the guide directly (append `&tour=1` to an existing query). Tours explain the current role's actual workspace and do not submit forms or change records. Create opportunity groups required details first and keeps track of them as you type. Both worklists support topic, customer and reference searches; their record breadcrumbs restore the originating list's filters, sort and page.
+Choose **Take the site tour** on Home, **Tour this page** in the opportunity workflow, or **Replay site tour** in the footer. A `?tour=1` link opens the guide directly (append `&tour=1` to an existing query). Tours explain the current role's actual workspace and do not submit forms or change records.
+
+Home distinguishes overdue deadlines from those due today through seven calendar days ahead. Select a pipeline status to see its records for the selected close-date period. Delivered opens the distributed list; other statuses include both managed and shared deals you can access. Both worklists support topic, customer and reference searches; record breadcrumbs restore the original filters, sort and page.
+
+Create opportunity puts its three required details first. On narrow screens, expand the progress summary to jump to a field; on desktop the checklist stays beside the form.
 
 Live opportunity products use the permission-scoped Dataverse catalog: active products or bundles with eligible units and price-list items. The picker keeps an existing active price list matching the opportunity currency; if none is assigned, a matching list is assigned only when adding a catalog product, using the opportunity version to guard concurrent updates. The currency is never changed. Unambiguous Amount prices prefill the manual unit-price override; calculated or unavailable prices must be entered explicitly. Write-in products and the local mock catalog remain available.
 

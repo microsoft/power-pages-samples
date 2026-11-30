@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { Database, DealRegistration, DealRegistrationStatus, Opportunity, OpportunityStatus } from '../../data/types'
+import { OPPORTUNITY_STATUSES, type Database, type DealRegistration, type DealRegistrationStatus, type Opportunity, type OpportunityStatus } from '../../data/types'
 import { useApp } from '../../store/AppStore'
 import { fullName, todayIso } from '../../lib/format'
 import { runOpportunityAction, type OpportunityAction } from '../../services/actions'
@@ -55,13 +55,6 @@ export function latestOpenRegistrationStatus(db: Database, opportunityId: string
   return registrationsFor(db, opportunityId).find(r => r.status !== 'Closed')?.status ?? '—'
 }
 
-export function daysUntil(iso?: string): number | undefined {
-  if (!iso) return undefined
-  const target = new Date(iso.slice(0, 10) + 'T00:00:00Z').getTime()
-  const today = new Date(todayIso() + 'T00:00:00Z').getTime()
-  return Math.round((target - today) / 86_400_000)
-}
-
 /** Topic search: plain text matches anywhere; `*` is a wildcard anchored at the start of the topic. */
 export function wildcardMatch(text: string, query: string): boolean {
   const q = query.trim()
@@ -93,10 +86,13 @@ export function downloadCsv(filename: string, header: string[], rows: string[][]
 }
 
 /** Status filter for the managed list ("Open" = still being worked). */
-export type OppStatusFilter = 'open' | 'won' | 'lost' | 'all'
+export type OppStatusFilter = 'open' | 'won' | 'lost' | 'all' | OpportunityStatus
+export const statusFilterFor = (status: OpportunityStatus): OppStatusFilter =>
+  status === 'Won' ? 'won' : status === 'Lost' ? 'lost' : status
 
 export const OPP_STATUS_FILTERS: { id: OppStatusFilter; label: string }[] = [
   { id: 'open', label: 'Open' },
+  ...OPPORTUNITY_STATUSES.filter(s => s !== 'Won' && s !== 'Lost').map(s => ({ id: s, label: s })),
   { id: 'won', label: 'Won' },
   { id: 'lost', label: 'Lost' },
   { id: 'all', label: 'All' },
@@ -106,13 +102,13 @@ export function matchesStatusFilter(o: Opportunity, filter: OppStatusFilter): bo
   if (filter === 'open') return !CLOSED_OPP_STATUSES.has(o.status)
   if (filter === 'won') return o.status === 'Won'
   if (filter === 'lost') return o.status === 'Lost'
-  return true
+  return filter === 'all' || o.status === filter
 }
 
 export const isStatusFilter = (v: string | null): v is OppStatusFilter => OPP_STATUS_FILTERS.some(f => f.id === v)
 
 /** Managed list URL, optionally pre-filtered (used by the Opportunities home KPI tiles). */
-export function managedRoute(options: { status?: OppStatusFilter; view?: 'managed' | 'collaborative' } = {}): string {
+export function managedRoute(options: { status?: OppStatusFilter; view?: 'managed' | 'collaborative' | 'combined' } = {}): string {
   const params = new URLSearchParams()
   if (options.view && options.view !== 'managed') params.set('view', options.view)
   if (options.status && options.status !== 'open') params.set('status', options.status)
