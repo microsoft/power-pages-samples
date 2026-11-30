@@ -74,6 +74,10 @@ export function wildcardMatch(text: string, query: string): boolean {
   return new RegExp(`^${pattern}`, 'i').test(text)
 }
 
+export function matchesOpportunity(db: Database, o: Opportunity, query: string) {
+  return [o.topic, o.referenceCode, db.accounts.find(a => a.id === o.customerId)?.name ?? ''].some(value => wildcardMatch(value, query))
+}
+
 export function downloadCsv(filename: string, header: string[], rows: string[][]) {
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
   const csv = [header, ...rows].map(r => r.map(esc).join(',')).join('\r\n')

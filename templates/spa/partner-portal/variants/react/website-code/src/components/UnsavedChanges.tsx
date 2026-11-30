@@ -8,7 +8,19 @@ import { GuardContext, type DraftGuard } from './UnsavedChangesContext'
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const [guards] = useState(() => new Map<symbol, DraftGuard>())
   const hasChanges = () => [...guards.values()].some(guard => guard.isDirty())
-  const blocker = useBlocker(hasChanges)
+  const blocker = useBlocker(({ currentLocation: from, nextLocation: to }) => {
+    if (!hasChanges()) return false
+    // The in-page guide changes only its own flag; it never unmounts the form or changes records.
+    if (from.pathname === to.pathname && from.hash === to.hash) {
+      const before = new URLSearchParams(from.search), after = new URLSearchParams(to.search)
+      if ((before.get('tour') === '1') !== (after.get('tour') === '1')) {
+        before.delete('tour')
+        after.delete('tour')
+        if (before.toString() === after.toString()) return false
+      }
+    }
+    return true
+  })
   const descriptionId = useId()
   const buttonStyles = useConfirmationButtonStyles()
   const labels = [...new Set([...guards.values()].filter(guard => guard.isDirty()).map(guard => guard.label()))]

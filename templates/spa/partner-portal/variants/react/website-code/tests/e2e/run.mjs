@@ -11,6 +11,7 @@ const SUITES = {
   ux: ['./ux.mjs'],
   panels: ['./panels.mjs'],
   journeys: ['./journeys.mjs'],
+  guide: ['./opportunity-guide.mjs'],
   widths: ['./widths.mjs'],
   confirmations: ['./confirmations.mjs'],
   search: ['./search.mjs'],
@@ -25,6 +26,7 @@ const ALL = [
   './ux.mjs',
   './panels.mjs',
   './journeys.mjs',
+  './opportunity-guide.mjs',
   './widths.mjs',
   './confirmations.mjs',
   './search.mjs',
@@ -56,7 +58,7 @@ function parseArgs(argv) {
 function usage(error) {
   if (error) console.error(error)
   console.log(
-    'Usage: node tests/e2e/run.mjs [--only smoke|flows|a11y|skeleton|ux|panels|journeys|widths|confirmations|search|preload|lifecycle] [--base-url http://localhost:5173] [--headed] [--workers 4]',
+    'Usage: node tests/e2e/run.mjs [--only smoke|flows|a11y|skeleton|ux|panels|journeys|guide|widths|confirmations|search|preload|lifecycle] [--base-url http://localhost:5173] [--headed] [--workers 4]',
   )
   process.exit(error ? 2 : 0)
 }

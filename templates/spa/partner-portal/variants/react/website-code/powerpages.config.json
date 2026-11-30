@@ -58,6 +58,7 @@
     "OpportunitySummary-*.js",
     "OppParts-*.js",
     "oppUtils-*.js",
+    "PageTour-*.js",
     "ParentAccount-*.js",
     "partnerAdmin-*.js",
     "PipelineGlance-*.js",
@@ -85,6 +86,7 @@
     "types-*.js",
     "useAccountStatus-*.js",
     "useLiveLoad-*.js",
+    "useOpportunityList-*.js",
     "WorkOrderDetails-*.js",
     "WorkOrders-*.js",
     "workOrderUtils-*.js"

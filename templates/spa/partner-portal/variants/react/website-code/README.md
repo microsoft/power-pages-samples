@@ -4,6 +4,8 @@ This React + Vite project is the downloadable website-code variant of the [Partn
 
 The partner workspace supports Partner Admin, Partner Manager, and Partner Seller: customers, opportunities, deal registrations, and access administration. Public partner-program, authentication, and profile pages are retained. Unrecognized live web roles use non-partner pages and receive no partner capabilities.
 
+Choose **Take the site tour** on Home, **Tour this page** in the opportunity workflow, or **Replay site tour** in the footer. A `?tour=1` link opens the guide directly (append `&tour=1` to an existing query). Tours explain the current role's actual workspace and do not submit forms or change records. Create opportunity groups required details first and keeps track of them as you type. Both worklists support topic, customer and reference searches; their record breadcrumbs restore the originating list's filters, sort and page.
+
 Live opportunity products use the permission-scoped Dataverse catalog: active products or bundles with eligible units and price-list items. The picker keeps an existing active price list matching the opportunity currency; if none is assigned, a matching list is assigned only when adding a catalog product, using the opportunity version to guard concurrent updates. The currency is never changed. Unambiguous Amount prices prefill the manual unit-price override; calculated or unavailable prices must be entered explicitly. Write-in products and the local mock catalog remain available.
 
 The included Web API settings expose the required product, unit, price-list, and price-list-item fields. Price-list items are read-only for the three partner roles. Target deployments need a readable opportunity currency and active, matching-currency price lists with configured products, unit schedules, and price-list items. Missing setup or permissions is reported without falling back to mock products. Catalog reads support cancellation, pagination, and retry.
@@ -21,6 +23,6 @@ npm test
 pac pages upload-code-site --rootPath .
 ```
 
-Run `npm test` after building to check the catalog/configuration, compiled bundle patterns, and supporting-solution contract. For browser coverage, start `npm run dev` in another terminal and run `npm run test:smoke`; this includes the retained partner flows and retired-route regression checks.
+Run `npm test` after building to check the catalog/configuration, compiled bundle patterns, and supporting-solution contract. For browser coverage, start `npm run dev` in another terminal and run `npm run test:smoke`; this includes the retained partner flows and retired-route regression checks. Run `node tests/e2e/run.mjs --only guide` against the local mock server for the guided opportunity journeys.
 
 Run the upload command after building, from this directory. Live invitation actions require the target environment's cloud-flow consumer ID in `VITE_FLOW_SEND_INVITATION`; configure it in a local `.env.production` and keep that file untracked. Source inclusion is enabled, as in the other React SPA templates. See the [template installation instructions](../../../README.md) for managed prerequisites, solution import, flow bindings, and real-user configuration.

@@ -38,6 +38,7 @@ import { APPLICATION_REVIEW_TIME } from '../lib/program'
 import { Container } from '../components/Layout'
 import { Alert, Button, ButtonLink, StatusBadge, useIsNarrow, usePageTitle } from '../components/ui'
 import { PageSkeleton } from '../components/skeletons'
+import { PageTour } from '../components/PageTour'
 import { loadDashboard } from '../services/loaders'
 import { useLiveLoad } from '../services/useLiveLoad'
 import { useRoutePreload } from '../hooks/useRoutePreload'
@@ -248,6 +249,15 @@ function Landing() {
       )}
 
       <Container>
+        <PageTour name="Partner program tour" home steps={[
+          { title: 'Get to know the program', body: 'Explore partner tiers, benefits and responsibilities before you apply.', target: 'benefits-heading',
+            link: { label: 'Explore the partner program', to: '/partner-program/' } },
+          nonPartner
+            ? { title: app ? 'Check your application' : 'Apply for your organization', body: app ? 'Your application page shows the information you submitted and its current status.' : 'Use your profile to submit your organization for review. The partner workspace is available after approval.',
+                link: { label: app ? 'View application' : 'Open partner registration', to: '/profile/register-to-be-a-partner/' } }
+            : { title: 'Choose your way in', body: 'Already a partner? Sign in to your workspace. New to Zava? Become a partner explains how to apply.',
+                link: { label: 'See how to become a partner', to: '/partner-program/become-a-partner/' } },
+        ]} />
         <section aria-labelledby="benefits-heading" className={styles.section}>
           <Body1Strong as="p" className={styles.eyebrow}>
             Why partner with Zava
@@ -546,11 +556,11 @@ function Dashboard() {
           </Body1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink to={primaryAction.to} variant="primary" icon={primaryAction.icon}>
+          <ButtonLink id="partner-create-deal" to={primaryAction.to} variant="primary" icon={primaryAction.icon}>
             {primaryAction.label}
           </ButtonLink>
           {inlineActions.map(a => (
-            <ButtonLink key={a.to} to={a.to} icon={a.icon}>
+            <ButtonLink id={a.to === OPP_ROUTES.distributed ? 'partner-review-leads' : undefined} key={a.to} to={a.to} icon={a.icon}>
               {a.label}
             </ButtonLink>
           ))}
@@ -573,9 +583,19 @@ function Dashboard() {
         </div>
       </div>
 
+      <PageTour name="Partner workspace tour" home steps={[
+        { title: 'Log a deal your team found', body: 'Start with a customer, a short topic and an estimated close date. Products and customer contacts come after you create the opportunity.',
+          target: 'partner-create-deal', link: { label: 'Tour opportunity creation', to: `${OPP_ROUTES.create}?tour=1` } },
+        ...(canDistributed ? [{ title: 'Review leads from Zava', body: 'Distributed opportunities are waiting for your organization to respond. Open a topic and check the respond-by date before deciding whether to accept or decline.',
+          target: isNarrow ? 'partner-work' : 'partner-review-leads', link: { label: 'Tour distributed opportunities', to: `${OPP_ROUTES.distributed}?tour=1` } }] : []),
+        { title: 'Pick up a deal in progress', body: session.role === 'partner-seller'
+          ? 'Find a deal assigned to you or shared with your organization. Open its topic to review the customer and see what you can do next.'
+          : 'Find an accepted or partner-created deal in Managed, or switch to Collaborative for deals shared with your organization.',
+          target: 'partner-work', link: { label: 'Tour managed opportunities', to: `${OPP_ROUTES.managed}?tour=1` } },
+      ]} />
       <PipelineGlance rows={scoped} regs={scopedRegs} period={period} onPeriodChange={setPeriod} figures={figures} canDistributed={canDistributed} />
 
-      <div className={styles.work}>
+      <div id="partner-work" className={styles.work}>
         <AttentionPanel items={attention} />
         <WorkTabs tabs={tabs} />
       </div>

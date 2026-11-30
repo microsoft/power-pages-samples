@@ -32,6 +32,11 @@ export interface DataTableEmpty {
   action?: ReactNode
 }
 
+export interface TablePosition {
+  page: number
+  sort?: { key: string; dir: 'asc' | 'desc' }
+}
+
 const useStyles = makeStyles({
   container: {
     backgroundColor: tokens.colorNeutralBackground1,
@@ -215,6 +220,7 @@ export function DataTable<T>({
   caption,
   pageSize = 10,
   initialSort,
+  navigation,
   actions,
   emptyText = 'There are no records to display.',
   empty,
@@ -228,6 +234,7 @@ export function DataTable<T>({
   caption: string
   pageSize?: number
   initialSort?: { key: string; dir: 'asc' | 'desc' }
+  navigation?: TablePosition & { onChange: (position: TablePosition) => void }
   actions?: (row: T) => ReactNode
   /** Simple empty message (kept for compatibility); prefer `empty`. */
   emptyText?: ReactNode
@@ -243,13 +250,25 @@ export function DataTable<T>({
   const styles = useStyles()
   const narrow = useIsNarrow()
   const sortId = useId()
-  const [sort, setSort] = useState(initialSort)
-  const [page, setPage] = useState(0)
+  const [localSort, setLocalSort] = useState(initialSort)
+  const [localPage, setLocalPage] = useState(0)
+  const sort = navigation
+    ? (columns.some(c => c.key === navigation.sort?.key && c.sortValue) ? navigation.sort : initialSort)
+    : localSort
+  const page = navigation?.page ?? localPage
+  const setSort = (next: TablePosition['sort']) => {
+    if (navigation) navigation.onChange({ page: 0, sort: next })
+    else setLocalSort(next)
+  }
+  const setPage = (next: number) => {
+    if (navigation) navigation.onChange({ page: next, sort })
+    else setLocalPage(next)
+  }
   const rowSet = new Set(rows.map(rowKey))
   const [previousRowSet, setPreviousRowSet] = useState(rowSet)
   if (rowSet.size !== previousRowSet.size || rows.some(row => !previousRowSet.has(rowKey(row)))) {
     setPreviousRowSet(rowSet)
-    setPage(0)
+    setLocalPage(0)
   }
 
   const sorted = useMemo(() => {
@@ -389,7 +408,7 @@ export function DataTable<T>({
                       sortable={isSortable}
                       sortDirection={active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}
                       sortIcon={isSortable && !active ? { className: styles.restSortIcon, children: <ArrowSort16Regular aria-hidden="true" /> } : undefined}
-                      onClick={isSortable ? () => setSort(s => ({ key: c.key, dir: s?.key === c.key && s.dir === 'asc' ? 'desc' : 'asc' })) : undefined}
+                      onClick={isSortable ? () => setSort({ key: c.key, dir: sort?.key === c.key && sort.dir === 'asc' ? 'desc' : 'asc' }) : undefined}
                       button={isNumeric(c) ? { className: styles.headerButtonEnd } : undefined}
                       className={mergeClasses(styles.headerCell, isNumeric(c) && styles.numeric, c.className)}
                     >

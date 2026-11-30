@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useDeferredValue, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Field, Radio, RadioGroup, Text, makeStyles, tokens } from '@fluentui/react-components'
+import { Field, Radio, RadioGroup, SearchBox, Text, makeStyles, tokens } from '@fluentui/react-components'
 import { Briefcase20Regular, Checkmark20Regular, Dismiss20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
 import { DataTable, type Column } from '../../components/DataTable'
+import { PageTour } from '../../components/PageTour'
 import { createdOnColumn } from '../../components/createdOnColumn'
 import { FormField, TextArea } from '../../components/forms'
 import { ConfirmDialog } from '../../components/Modal'
@@ -19,7 +20,8 @@ import { loadOpportunityListFresh } from '../../services/opportunities'
 import { asLoad, useLiveLoad } from '../../services/useLiveLoad'
 import { OpportunityLoadError } from '../../services/opportunitiesView'
 import { ExpiryCell, Numeric } from './OppParts'
-import { OPP_ROUTES, accountName, useDistributedResponse, type DeclineInput } from './oppUtils'
+import { OPP_ROUTES, accountName, matchesOpportunity, useDistributedResponse, type DeclineInput } from './oppUtils'
+import { useOpportunityList, withListQuery } from './useOpportunityList'
 
 const useStyles = makeStyles({
   strong: { color: tokens.colorNeutralForeground1 },
@@ -138,7 +140,10 @@ export default function DistributedOpportunities() {
   const { accept, decline } = useDistributedResponse()
   const [accepting, setAccepting] = useState<Opportunity | null>(null)
   const [declining, setDeclining] = useState<Opportunity | null>(null)
-  const rows = distributedOpportunities(db, session)
+  const { params, setQuery, navigation } = useOpportunityList()
+  const query = params.get('q') ?? ''
+  const applied = useDeferredValue(query)
+  const rows = distributedOpportunities(db, session).filter(o => matchesOpportunity(db, o, applied))
 
   if (mode === 'live' && load.status === 'error') return <OpportunityLoadError load={load} />
   if (mode === 'live' && load.status === 'loading') return <PageSkeleton variant="list" />
@@ -149,9 +154,10 @@ export default function DistributedOpportunities() {
       header: 'Topic',
       sortValue: o => o.topic,
       render: o => (
-        <AppLink to={OPP_ROUTES.summary(o.id)} inline>
-          {o.topic}
-        </AppLink>
+        <>
+          <AppLink to={withListQuery(OPP_ROUTES.summary(o.id), params)} inline>{o.topic}</AppLink>
+          {o.referenceCode && <small className="block text-muted font-mono">{o.referenceCode}</small>}
+        </>
       ),
     },
     { key: 'expiry', header: 'Respond by', sortValue: o => o.expiryDate ?? '9999', render: o => <ExpiryCell date={o.expiryDate} /> },
@@ -167,15 +173,28 @@ export default function DistributedOpportunities() {
         title="Distributed opportunities"
         eyebrow="Opportunities"
         breadcrumbs={[{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Distributed opportunities' }]}
-        description="Leads Zava has sent to your organization. Accept to start working them, or decline to return them to Zava. Respond before the date shown."
+        description="Open a topic to review the customer need and respond-by date. Accept a lead to move it to Managed, or decline to return it to Zava."
       />
+      <PageTour name="Distributed opportunities tour" steps={[
+        { title: 'Check the response deadline', body: 'Start with Respond by, not the estimated close date. The list initially puts the earliest response deadlines first.', target: 'distributed-list' },
+        rows.length ? { title: 'Review before deciding', body: 'Open a topic to read the customer need and deal summary. Accepting moves it to Managed; declining returns it to Zava. Both actions ask for confirmation.' }
+          : { title: applied.trim() ? 'No matching leads' : 'No response needed', body: applied.trim() ? 'Clear the search to see other leads available to your organization.' : 'Newly distributed leads appear here. Deals you have already accepted are in Managed opportunities.' },
+      ]} />
+      <Field className="max-w-sm mb-4" label="Search by topic, customer or reference">
+        <SearchBox value={query} onChange={(_, data) => setQuery(data.value)} />
+      </Field>
+      <div id="distributed-list">
       <DataTable
         caption="Distributed opportunities"
         columns={columns}
         rows={rows}
         rowKey={o => o.id}
         initialSort={{ key: 'expiry', dir: 'asc' }}
-        empty={{
+        navigation={navigation}
+        empty={applied.trim() ? {
+          title: `No distributed opportunities match "${applied.trim()}"`,
+          action: <Button onClick={() => setQuery('')}>Clear search</Button>,
+        } : {
           title: 'No opportunities waiting for a response',
           body: 'When Zava sends your organization a new lead, it appears here for you to accept or decline.',
           action: (
@@ -195,6 +214,7 @@ export default function DistributedOpportunities() {
           </div>
         )}
       />
+      </div>
       <ConfirmDialog
         open={!!accepting}
         title="Accept opportunity"

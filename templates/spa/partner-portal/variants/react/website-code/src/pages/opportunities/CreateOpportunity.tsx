@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { makeStyles, tokens } from '@fluentui/react-components'
-import { Add20Regular } from '@fluentui/react-icons'
+import { Add20Regular, CheckmarkCircle20Filled, Circle20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
 import { useFormGuard } from '../../components/UnsavedChanges'
 import {
@@ -18,16 +18,18 @@ import {
 } from '../../components/forms'
 import { Button, ButtonLink, PageHeader, Panel } from '../../components/ui'
 import { PURCHASE_TIMEFRAMES, TERRITORIES, type PurchaseTimeframe } from '../../data/types'
-import { partnerContacts } from '../../lib/access'
+import { customerAccounts, partnerContacts } from '../../lib/access'
 import { CURRENCY, fullName, newId, todayIso } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { PageSkeleton } from '../../components/skeletons'
+import { PageTour } from '../../components/PageTour'
 import { createOpportunity } from '../../services/actions'
 import { PERMISSION_MESSAGE } from '../../services/http'
 import { loadOpportunityWorkspace } from '../../services/loaders'
 import { useLiveLoad } from '../../services/useLiveLoad'
 import { OpportunityLoadError } from '../../services/opportunitiesView'
 import { OPP_ROUTES } from './oppUtils'
+import { listReturnTo, withListQuery } from './useOpportunityList'
 import { CustomerAccountPicker } from '../customers/CustomerAccountPicker'
 import { KEEP_NOTICE } from '../../lib/notice'
 
@@ -43,10 +45,9 @@ export default function CreateOpportunity() {
   const lookups = load.result?.lookups
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const backTo = listReturnTo(OPP_ROUTES.managed, searchParams)
   const isSeller = session.role === 'partner-seller'
-  const contacts = live
-    ? (lookups?.partnerContacts ?? []).filter(c => c.partnerRole)
-    : partnerContacts(db, session).filter(c => c.active && c.partnerRole)
+  const contacts = live ? (lookups?.partnerContacts ?? []).filter(c => c.partnerRole) : partnerContacts(db, session).filter(c => c.active && c.partnerRole)
   const territories = live ? (lookups?.territories ?? []).map(t => t.name) : [...TERRITORIES]
 
   const [form, setForm] = useState({
@@ -74,6 +75,11 @@ export default function CreateOpportunity() {
   const customerError = errorFor('Potential customer', 'opp-customer')
   const revenueError = errorFor('Estimated revenue', 'opp-revenue')
   const closeError = errorFor('Estimated close date', 'opp-close')
+  const essentials = [
+    { id: 'opp-topic', label: 'Topic', filled: !!form.topic.trim() },
+    { id: 'opp-customer', label: 'Potential customer', filled: customerAccounts(db, session).some(a => a.id === form.customerId && a.active) },
+    { id: 'opp-close', label: 'Estimated close date', filled: !!form.estCloseDate },
+  ]
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -139,7 +145,7 @@ export default function CreateOpportunity() {
     if (!ok) return
     notify(`Opportunity "${form.topic.trim()}" created. Next, add products and customer contacts.`, 'success')
     guard.markSaved()
-    navigate(OPP_ROUTES.details(id), KEEP_NOTICE)
+    navigate(withListQuery(OPP_ROUTES.details(id), new URLSearchParams(searchParams.get('list') ?? '')), KEEP_NOTICE)
   }
 
   if (live && load.status === 'error') return <OpportunityLoadError load={load} />
@@ -150,73 +156,146 @@ export default function CreateOpportunity() {
       <PageHeader
         title="Create opportunity"
         eyebrow="Opportunities"
-        breadcrumbs={[
-          { label: 'Opportunities', to: OPP_ROUTES.home },
-          { label: 'Managed opportunities', to: OPP_ROUTES.managed },
-          { label: 'Create opportunity' },
-        ]}
+        breadcrumbs={[{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Managed opportunities', to: backTo }, { label: 'Create opportunity' }]}
         description="Log a deal your team found. It starts as In progress, and you can register it with Zava to protect it."
       />
-      <Panel className="max-w-3xl">
-        <form noValidate onSubmit={submit}>
-          <ValidationSummary errors={errors} />
-          <FormSection title="Opportunity">
-            <FormField id="opp-topic" label="Topic" required error={topicError} hint="A short name your team will recognise, for example Contoso Cloud migration.">
-              <TextInput id="opp-topic" value={form.topic} onChange={set('topic')} aria-invalid={!!topicError} aria-required="true" maxLength={300} />
-            </FormField>
-            <CustomerAccountPicker id="opp-customer" label="Potential customer" activeOnly
-              value={form.customerId} onChange={customerId => setForm(f => ({ ...f, customerId }))} error={customerError} />
-            <FormField id="opp-revenue" label="Estimated revenue" optional hint={CURRENCY.hint} error={revenueError}>
-              <TextInput
-                id="opp-revenue"
-                type="number"
-                min={0}
-                step="0.01"
-                inputMode="decimal"
-                value={form.estRevenue}
-                onChange={set('estRevenue')}
-                aria-invalid={!!revenueError}
+      <PageTour
+        name="Opportunity creation tour"
+        steps={[
+          {
+            title: 'Identify the deal',
+            body: 'Use a topic your team will recognize and select the active customer account. These identify the deal in your managed list.',
+            target: 'opp-topic',
+          },
+          {
+            title: 'Set a close date',
+            body: 'Enter the date you expect the customer to decide. Revenue and purchase timeframe are estimates you can leave blank.',
+            target: 'opp-close',
+          },
+          {
+            title: 'Hand off the context',
+            body: isSeller
+              ? 'You are the partner contact on deals you create. Describe the customer need if you know it; add products and customer contacts after creation.'
+              : 'Choose a partner contact if you know who will work the deal. Describe the customer need now, or add context after creation.',
+            target: 'opp-need',
+          },
+        ]}
+      />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,48rem)_minmax(16rem,22rem)]">
+        <aside className="lg:col-start-2 lg:row-start-1" aria-label="Creation checklist">
+          <Panel title="Before you create">
+            <p className="text-muted">Supply these three details to start the deal. Select a field to go to it.</p>
+            <ul className="my-3 flex flex-wrap gap-x-4 gap-y-1 lg:flex-col">
+              {essentials.map(({ id, label, filled }) => (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-2 min-h-9 text-teal-dark hover:underline"
+                    onClick={() => document.getElementById(id)?.focus()}
+                  >
+                    {filled ? <CheckmarkCircle20Filled aria-hidden="true" /> : <Circle20Regular aria-hidden="true" />}
+                    {label}
+                    <span className="sr-only">: {filled ? 'supplied' : 'needed'}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm font-semibold" role="status">
+              {essentials.filter(f => f.filled).length} of 3 required details supplied
+            </p>
+            <p className="mt-3 pt-3 border-t border-line text-muted">
+              Creating opens the deal in Managed opportunities. Add products and customer contacts there; deal registration is a separate action.
+            </p>
+          </Panel>
+        </aside>
+        <Panel className="lg:col-start-1 lg:row-start-1 min-w-0">
+          <form noValidate onSubmit={submit}>
+            <ValidationSummary errors={errors} />
+            <FormSection title="Deal essentials">
+              <FormField
+                id="opp-topic"
+                label="Topic"
+                required
+                error={topicError}
+                hint="A short name your team will recognise, for example Contoso Cloud migration."
+              >
+                <TextInput id="opp-topic" value={form.topic} onChange={set('topic')} aria-invalid={!!topicError} aria-required="true" maxLength={300} />
+              </FormField>
+              <CustomerAccountPicker
+                id="opp-customer"
+                label="Potential customer"
+                activeOnly
+                value={form.customerId}
+                onChange={customerId => setForm(f => ({ ...f, customerId }))}
+                error={customerError}
               />
-            </FormField>
-            <FormField id="opp-close" label="Estimated close date" required error={closeError}>
-              <TextInput id="opp-close" type="date" value={form.estCloseDate} onChange={set('estCloseDate')} aria-invalid={!!closeError} aria-required="true" />
-            </FormField>
-            <FormField id="opp-timeframe" label="Purchase timeframe" optional>
-              <Select id="opp-timeframe" value={form.purchaseTimeframe} onChange={set('purchaseTimeframe')} placeholder="Select a timeframe" options={[...PURCHASE_TIMEFRAMES]} />
-            </FormField>
-            <FormField id="opp-territory" label="Territory" optional>
-              <Select id="opp-territory" value={form.territory} onChange={set('territory')} placeholder="Select a territory" options={territories} />
-            </FormField>
-            {isSeller ? (
-              <ReadOnlyField label="Partner contact" value={fullName(session.contact)} hint="Opportunities you create are assigned to you." />
-            ) : (
-              <FormField id="opp-contact" label="Partner contact" optional hint="The person at your organization who owns this deal.">
-                <Select
-                  id="opp-contact"
-                  value={form.partnerContactId}
-                  onChange={set('partnerContactId')}
-                  placeholder="Unassigned"
-                  options={contacts.map(c => ({ value: c.id, label: `${fullName(c)} (${c.partnerRole})` }))}
+              <FormField id="opp-close" label="Estimated close date" required error={closeError} hint="When do you expect the customer to make a decision?">
+                <TextInput
+                  id="opp-close"
+                  type="date"
+                  value={form.estCloseDate}
+                  onChange={set('estCloseDate')}
+                  aria-invalid={!!closeError}
+                  aria-required="true"
                 />
               </FormField>
-            )}
-          </FormSection>
-          <FormSection title="Details">
-            <FormField id="opp-description" label="Description" optional>
-              <TextArea id="opp-description" value={form.description} onChange={set('description')} />
-            </FormField>
-            <FormField id="opp-need" label="Customer need" optional hint="What problem the customer wants to solve.">
-              <TextArea id="opp-need" rows={3} value={form.customerNeed} onChange={set('customerNeed')} />
-            </FormField>
-          </FormSection>
-          <div className={`flex flex-wrap gap-2 pt-4 ${styles.footer}`}>
-            <Button type="submit" variant="primary" icon={<Add20Regular />} pending={saving} pendingLabel="Creating…">
-              Create opportunity
-            </Button>
-            <ButtonLink to={OPP_ROUTES.managed}>Cancel</ButtonLink>
-          </div>
-        </form>
-      </Panel>
+            </FormSection>
+            <FormSection title="Forecast and ownership" columns={2}>
+              <FormField id="opp-revenue" label="Estimated revenue" optional hint={CURRENCY.hint} error={revenueError}>
+                <TextInput
+                  id="opp-revenue"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  inputMode="decimal"
+                  value={form.estRevenue}
+                  onChange={set('estRevenue')}
+                  aria-invalid={!!revenueError}
+                />
+              </FormField>
+              <FormField id="opp-timeframe" label="Purchase timeframe" optional>
+                <Select
+                  id="opp-timeframe"
+                  value={form.purchaseTimeframe}
+                  onChange={set('purchaseTimeframe')}
+                  placeholder="Select a timeframe"
+                  options={[...PURCHASE_TIMEFRAMES]}
+                />
+              </FormField>
+              <FormField id="opp-territory" label="Territory" optional>
+                <Select id="opp-territory" value={form.territory} onChange={set('territory')} placeholder="Select a territory" options={territories} />
+              </FormField>
+              {isSeller ? (
+                <ReadOnlyField label="Partner contact" value={fullName(session.contact)} hint="Opportunities you create are assigned to you." />
+              ) : (
+                <FormField id="opp-contact" label="Partner contact" optional hint="The person at your organization who owns this deal.">
+                  <Select
+                    id="opp-contact"
+                    value={form.partnerContactId}
+                    onChange={set('partnerContactId')}
+                    placeholder="Unassigned"
+                    options={contacts.map(c => ({ value: c.id, label: `${fullName(c)} (${c.partnerRole})` }))}
+                  />
+                </FormField>
+              )}
+            </FormSection>
+            <FormSection title="Customer context">
+              <FormField id="opp-description" label="Description" optional hint="Outline the work being considered and any discussions so far.">
+                <TextArea id="opp-description" value={form.description} onChange={set('description')} />
+              </FormField>
+              <FormField id="opp-need" label="Customer need" optional hint="What problem the customer wants to solve.">
+                <TextArea id="opp-need" rows={3} value={form.customerNeed} onChange={set('customerNeed')} />
+              </FormField>
+            </FormSection>
+            <div className={`flex flex-wrap gap-2 pt-4 ${styles.footer}`}>
+              <Button type="submit" variant="primary" icon={<Add20Regular />} pending={saving} pendingLabel="Creating…">
+                Create opportunity
+              </Button>
+              <ButtonLink to={backTo}>Cancel</ButtonLink>
+            </div>
+          </form>
+        </Panel>
+      </div>
       {guard.dialog}
     </Container>
   )

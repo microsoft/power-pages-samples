@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Avatar,
   Body1,
@@ -82,6 +82,8 @@ import { useInlineFeedback } from '../../hooks/useInlineFeedback'
 import { useBusyIndicator, usePendingAction } from '../../hooks/usePendingAction'
 import { KEEP_NOTICE } from '../../lib/notice'
 import { PageSkeleton } from '../../components/skeletons'
+import { PageTour } from '../../components/PageTour'
+import { listReturnTo } from './useOpportunityList'
 import {
   addProduct,
   assignPartnerContact,
@@ -225,6 +227,8 @@ const useStyles = makeStyles({
 export default function OpportunityDetails({ shared }: { shared: boolean }) {
   const { db, session, mode } = useApp()
   const [params] = useSearchParams()
+  const location = useLocation()
+  const backTo = listReturnTo(OPP_ROUTES.managed, params, shared ? `${OPP_ROUTES.managed}?view=collaborative` : OPP_ROUTES.managed)
   const id = params.get('id') ?? ''
   const load = useLiveLoad(id ? `opp:details:${id}` : null, signal => loadOpportunityWorkspace(id, { lookups: true }, signal))
   const live = mode === 'live'
@@ -243,12 +247,12 @@ export default function OpportunityDetails({ shared }: { shared: boolean }) {
           title={shared ? 'Opportunity details (shared)' : 'Opportunity details'}
           breadcrumbs={[
             { label: 'Opportunities', to: OPP_ROUTES.home },
-            { label: 'Managed opportunities', to: OPP_ROUTES.managed },
+            { label: 'Managed opportunities', to: backTo },
             { label: 'Opportunity details' },
           ]}
         />
         <NoAccess
-          backTo={OPP_ROUTES.managed}
+          backTo={backTo}
           backLabel="Back to managed opportunities"
           message={
             otherSeller
@@ -259,8 +263,8 @@ export default function OpportunityDetails({ shared }: { shared: boolean }) {
       </Container>
     )
   }
-  if (opp.collaboration && !shared) return <Navigate replace to={OPP_ROUTES.shared(opp.id)} />
-  return <DetailsBody key={`${opp.id}-${shared}`} opp={opp} shared={shared} lookups={load.result?.lookups} reload={load.reload} />
+  if (opp.collaboration && !shared) return <Navigate replace state={location.state} to={{ pathname: OPP_ROUTES.shared(opp.id).split('?')[0], search: location.search, hash: location.hash }} />
+  return <DetailsBody key={`${opp.id}-${shared}`} opp={opp} shared={shared} backTo={backTo} lookups={load.result?.lookups} reload={load.reload} />
 }
 
 type StepState = 'done' | 'todo' | 'pending' | 'warning'
@@ -275,11 +279,13 @@ interface Step {
 function DetailsBody({
   opp,
   shared,
+  backTo,
   lookups,
   reload,
 }: {
   opp: Opportunity
   shared: boolean
+  backTo: string
   lookups?: WorkspaceLookups
   reload: () => Promise<void>
 }) {
@@ -398,7 +404,7 @@ function DetailsBody({
       notify('The opportunity has been returned to Zava.')
     }
     guard.allowNavigation()
-    navigate(OPP_ROUTES.managed, KEEP_NOTICE)
+    navigate(backTo, KEEP_NOTICE)
   }
 
   const focusAddContact = () => {
@@ -411,7 +417,7 @@ function DetailsBody({
   const pageLabel = shared ? 'Opportunity details (shared)' : 'Opportunity details'
   const crumbs = [
     { label: 'Opportunities', to: OPP_ROUTES.home },
-    { label: 'Managed opportunities', to: OPP_ROUTES.managed },
+    { label: 'Managed opportunities', to: backTo },
     { label: pageLabel },
   ]
 
@@ -516,7 +522,7 @@ function DetailsBody({
         title={opp.topic}
         breadcrumbs={crumbs}
         description={
-          <span className="inline-flex flex-wrap items-center gap-2">
+          <span id="opp-identity" className="inline-flex flex-wrap items-center gap-2">
             <StatusBadge status={opp.status} />
             <Text font="monospace" size={200} className={styles.strong}>
               {opp.referenceCode}
@@ -529,7 +535,7 @@ function DetailsBody({
         }
         actions={
           actionsAllowed && (
-            <>
+            <div id="opp-actions" className="flex flex-wrap items-center gap-2">
               {nextStep === 'register' && (
                 <Button variant={primaryVariant} icon={<ShieldCheckmark20Regular />} onClick={() => withSavedDetails(() => setRegModal('register'))}>
                   Register deal
@@ -576,11 +582,30 @@ function DetailsBody({
                   </MenuPopover>
                 </Menu>
               )}
-            </>
+            </div>
           )
         }
       />
 
+      <PageTour name="Opportunity details tour" steps={[
+        { title: 'Confirm the deal', body: `Match the topic, reference and customer above. This opportunity is ${opp.status.toLowerCase()}.`,
+          target: 'opp-identity' },
+        { title: readOnly ? 'Review without editing the details' : 'Work the opportunity',
+          body: readOnly ? (shared || opp.collaboration ? 'The information shown here is read-only. You can still add a note to the conversation.' : 'Closed deal information is read-only. Review the outcome and the customer conversation below.')
+            : steps.length ? 'Next steps shows which products, customer contacts and workflow steps already have information. Use the available controls when you are ready.' : 'Use Edit opportunity information to update the deal. Save or discard your changes before leaving.',
+          target: steps.length ? 'opp-next-steps' : 'opp-information' },
+        ...(nextStep || canClose || canReopen || canReturn ? [{
+          title: 'Actions for this deal',
+          target: 'opp-actions',
+          body: [
+            nextStep === 'register' && 'Register deal submits a separate request for protection.',
+            nextStep === 'extend' && 'Extend registration requests more time for this deal.',
+            canClose && 'Close opportunity records a win or loss.',
+            canReturn && 'More actions includes Return to Zava.',
+            canReopen && 'Reopen opportunity lets your team work this deal again.',
+          ].filter(Boolean).join(' '),
+        }] : []),
+      ]} />
       <div className="space-y-3 mb-6 empty:hidden">
         {dirty && lifecycleWarning && (
           <div role="alert">
@@ -661,10 +686,10 @@ function DetailsBody({
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[auto_1fr]">
         {/* Sidebar comes first in the DOM so status and next steps lead on small screens; on xl it sits in the right column. */}
-        <div className="min-w-0 xl:col-start-2 xl:row-start-1">
+        <div id="opp-next-steps" className="min-w-0 xl:col-start-2 xl:row-start-1">
           {steps.length > 0 && <NextStepsPanel steps={steps} />}
         </div>
-        <div className="space-y-6 min-w-0 xl:col-start-1 xl:row-start-1 xl:row-span-2">
+        <div id="opp-information" className="space-y-6 min-w-0 xl:col-start-1 xl:row-start-1 xl:row-span-2">
           {readOnly ? (
             <DetailsView opp={opp} />
           ) : (

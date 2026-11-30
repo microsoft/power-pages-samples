@@ -22,6 +22,7 @@ node tests/e2e/run.mjs --only skeleton                # skeleton loading states 
 node tests/e2e/run.mjs --only ux                      # Practical UI review regressions only
 node tests/e2e/run.mjs --only panels                  # contextual forms, mobile layout and draft recovery
 node tests/e2e/run.mjs --only journeys                # SPA navigation, onboarding and hot-update context compatibility
+node tests/e2e/run.mjs --only guide                   # role-aware tours, safe drafts and worklist round trips
 node tests/e2e/run.mjs --only preload                 # navigation intent preloading (dev and production)
 node tests/e2e/run.mjs --only lifecycle               # StrictMode, stale loads, cancellation and shared requests (dev only)
 node --test tests/server/global-search.test.mjs       # actual Server Logic contract with controlled Dataverse responses
