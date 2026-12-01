@@ -80,6 +80,7 @@
       </Addresses>
     </Publisher>
     <RootComponents>
+      <RootComponent type="1" schemaName="contact" behavior="2" />
       <RootComponent type="29" id="{8400da99-63cc-f111-a05a-6045bd5e6428}" behavior="0" />
       <RootComponent type="29" id="{b38969f4-a1cc-f111-a05a-70a8a510847e}" behavior="0" />
     </RootComponents>
