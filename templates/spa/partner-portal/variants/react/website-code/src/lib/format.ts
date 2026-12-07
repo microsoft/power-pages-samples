@@ -54,6 +54,8 @@ export function formatDate(value?: string): string {
   return date ? mediumDate.format(date) : value
 }
 
+export const localIsoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 /** Compare calendar dates in the visitor's time zone, without dividing a DST-shortened day by 24 hours. */
 export function daysUntil(iso?: string): number | undefined {
   if (!iso) return undefined

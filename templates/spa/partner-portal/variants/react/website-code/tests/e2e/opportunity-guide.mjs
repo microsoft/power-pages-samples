@@ -20,6 +20,93 @@ async function openStatus(page, label, expected) {
 }
 
 export const tests = [
+  ...[false, true].flatMap(phone => [false, true].map(custom => ({
+    name: `${phone ? 'phone' : 'desktop'}: create a ${custom ? 'custom forecast with a manager-selected owner' : 'three-detail seller deal with a date shortcut'}`,
+    role: custom ? 'partner-manager' : 'partner-seller',
+    viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 900 },
+    contextOptions: { timezoneId: 'America/Los_Angeles', hasTouch: phone, isMobile: phone },
+    async run({ page, goto }) {
+      // Jan 31 locally, Feb 1 in UTC; +90 days also spans the spring clock change.
+      await page.clock.setFixedTime(new Date('2027-02-01T04:30:00Z'))
+      await goto(`${managed}create-opportunity/`)
+      const form = page.locator('form')
+      const before = await db(page)
+      const title = 'Warehouse routing pilot'
+      const date = page.locator('#opp-close')
+      const summary = form.locator('details > summary')
+      const choose = async pill => {
+        if (phone) await pill.tap()
+        else { await pill.focus(); await page.keyboard.press('Space') }
+      }
+      assert.equal(await page.locator('#opp-revenue').isVisible(), false)
+      assert.equal(await page.locator('#opp-customer').inputValue(), '')
+      assert.equal(await date.inputValue(), '')
+      await page.locator('#opp-topic').fill(title)
+      await page.locator('#opp-customer').selectOption('acc-adventure')
+      const early = form.getByRole('button', { name: 'In 30 days Mar 2, 2027' })
+      const late = form.getByRole('button', { name: 'In 90 days May 1, 2027' })
+      await choose(early)
+      assert.equal(await date.inputValue(), '2027-03-02')
+      await choose(late)
+      assert.equal(await early.getAttribute('aria-pressed'), 'false')
+      assert.equal(await late.getAttribute('aria-pressed'), 'true')
+      assert.equal(await date.inputValue(), '2027-05-01')
+      await expectText(page, '3 of 3 required details supplied')
+      if (custom) {
+        await date.fill('2027-06-18')
+        assert.equal(await late.getAttribute('aria-pressed'), 'false')
+        await choose(summary)
+        const timeframe = form.getByRole('group', { name: 'Purchase timeframe (optional)' })
+        await choose(timeframe.getByRole('button', { name: 'Immediate' }))
+        await choose(timeframe.getByRole('button', { name: 'Immediate' }))
+        assert.equal(await timeframe.locator('[aria-pressed=true]').count(), 0)
+        await choose(timeframe.getByRole('button', { name: 'Next Quarter' }))
+        await page.locator('#opp-contact').selectOption('c-sam')
+        await page.locator('#opp-need').fill('Route fragile goods separately.')
+        await page.locator('#opp-revenue').fill('-1')
+        await choose(summary)
+        await form.getByRole('button', { name: 'Create opportunity', exact: true }).click()
+        const error = form.getByRole('link', { name: /Enter an estimated revenue of 0 or more/ })
+        await error.waitFor()
+        assert.equal(await page.locator('#opp-revenue').isVisible(), true)
+        await choose(summary)
+        await error.click()
+        await page.waitForFunction(() => document.activeElement?.id === 'opp-revenue')
+        await page.locator('#opp-revenue').fill('1200.50')
+        assert.equal(await timeframe.getByRole('button', { name: 'Next Quarter' }).getAttribute('aria-pressed'), 'true')
+        await choose(summary)
+      }
+      assert.deepEqual(await db(page), before, 'choices, disclosure and invalid saves must not write records')
+      await form.getByRole('button', { name: 'Create opportunity', exact: true }).click()
+      await expectH1(page, title)
+      const after = await db(page)
+      assert.equal(after.opportunities.length, before.opportunities.length + 1)
+      const saved = after.opportunities.find(o => o.topic === title)
+      assert.equal(saved.estCloseDate, custom ? '2027-06-18' : '2027-05-01')
+      assert.equal(saved.customerId, 'acc-adventure')
+      assert.equal(saved.partnerContactId, 'c-sam')
+      assert.equal(saved.purchaseTimeframe, custom ? 'Next Quarter' : 'Unknown')
+      assert.equal(saved.estRevenue, custom ? 1200.50 : 0)
+      assert.equal(saved.customerNeed, custom ? 'Route fragile goods separately.' : undefined)
+    },
+  }))),
+  {
+    name: 'tour previews collapsed notes without opening them until requested; focus and draft survive',
+    role: 'partner-manager',
+    async run({ page, goto }) {
+      await goto(`${managed}create-opportunity/`)
+      await page.locator('#opp-topic').fill('Forecast workshop')
+      const before = await db(page)
+      await page.getByRole('link', { name: 'Tour this page' }).click()
+      await next(page)
+      await next(page)
+      await page.locator('form details:not([open]) > summary[data-tour-highlight]').waitFor()
+      await page.getByRole('button', { name: 'Go to this part of the page' }).click()
+      await page.waitForFunction(() => document.activeElement?.id === 'opp-need')
+      assert.equal(await page.locator('#opp-topic').inputValue(), 'Forecast workshop')
+      assert.deepEqual(await db(page), before)
+    },
+  },
   ...['partner-admin', 'partner-manager', 'partner-seller'].map(role => ({
     name: `${role}: status counts open exactly the authorized deals, including shared details and back`,
     role,

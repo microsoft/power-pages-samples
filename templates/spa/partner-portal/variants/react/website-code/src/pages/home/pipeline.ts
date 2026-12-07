@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import type { DealRegistration, Opportunity, OpportunityStatus } from '../../data/types'
 import { CLOSED_OPP_STATUSES, managedRoute, OPP_ROUTES, statusFilterFor } from '../opportunities/oppUtils'
 import { PALETTE } from '../../theme/fluentTheme'
-import { daysUntil, deadlineWindow } from '../../lib/format'
+import { daysUntil, deadlineWindow, localIsoDate } from '../../lib/format'
 
 /**
  * Chart series from the approved home dashboard proposal (docs\home-dashboard-proposal.html, `--s-*` variables).
@@ -69,8 +69,6 @@ export const CLOSE_PERIODS: { id: ClosePeriod; label: string; phrase: string }[]
 
 export const closePeriod = (value: string | null) => CLOSE_PERIODS.find(p => p.id === value) ?? CLOSE_PERIODS[0]
 
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-
 export const isClosed = (o: Opportunity) => CLOSED_OPP_STATUSES.has(o.status)
 
 /** Closed opportunities use their actual close date when captured. */
@@ -80,9 +78,9 @@ function periodRange(period: ClosePeriod, now = new Date()): [string, string] | 
   if (period === 'all') return null
   if (period === 'quarter') {
     const start = Math.floor(now.getMonth() / 3) * 3
-    return [isoDay(new Date(now.getFullYear(), start, 1)), isoDay(new Date(now.getFullYear(), start + 3, 0))]
+    return [localIsoDate(new Date(now.getFullYear(), start, 1)), localIsoDate(new Date(now.getFullYear(), start + 3, 0))]
   }
-  return [isoDay(now), isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 90))]
+  return [localIsoDate(now), localIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 90))]
 }
 
 export function inPeriod(rows: Opportunity[], period: ClosePeriod): Opportunity[] {

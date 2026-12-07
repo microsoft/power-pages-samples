@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { makeStyles, tokens } from '@fluentui/react-components'
-import { Add20Regular, CheckmarkCircle20Filled, Circle20Regular } from '@fluentui/react-icons'
+import { Add20Regular, CheckmarkCircle16Filled, CheckmarkCircle20Filled, Circle16Regular, Circle20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
 import { useFormGuard } from '../../components/UnsavedChanges'
 import {
@@ -19,7 +19,7 @@ import {
 import { Button, ButtonLink, PageHeader, Panel, useMediaQuery } from '../../components/ui'
 import { PURCHASE_TIMEFRAMES, TERRITORIES, type PurchaseTimeframe } from '../../data/types'
 import { customerAccounts, partnerContacts } from '../../lib/access'
-import { CURRENCY, fullName, newId, todayIso } from '../../lib/format'
+import { CURRENCY, formatDate, fullName, localIsoDate, newId, todayIso } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { PageSkeleton } from '../../components/skeletons'
 import { PageTour } from '../../components/PageTour'
@@ -36,6 +36,20 @@ import { KEEP_NOTICE } from '../../lib/notice'
 const useStyles = makeStyles({
   footer: { borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` },
 })
+
+function ChoicePill({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-left text-navy hover:border-teal aria-pressed:border-teal aria-pressed:bg-teal-dim aria-pressed:text-teal-dark pointer-coarse:min-h-12"
+    >
+      {selected ? <CheckmarkCircle16Filled aria-hidden="true" /> : <Circle16Regular aria-hidden="true" />}
+      {children}
+    </button>
+  )
+}
 
 export default function CreateOpportunity() {
   const styles = useStyles()
@@ -68,6 +82,7 @@ export default function CreateOpportunity() {
   })
   const [errors, setErrors] = useState<FormError[]>([])
   const [saving, setSaving] = useState(false)
+  const optionalDetails = useRef<HTMLDetailsElement>(null)
   const guard = useFormGuard(form, 'New opportunity')
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }))
   const errorFor = (label: string, id: string) => fieldErrorFor(errors, label, id)
@@ -93,6 +108,7 @@ export default function CreateOpportunity() {
       'opp-close': !form.estCloseDate && 'Enter an estimated close date',
     })
     setErrors(errs)
+    if (errs.some(e => e.id === 'opp-revenue') && optionalDetails.current) optionalDetails.current.open = true
     if (errs.length) return
     let id = newId('opp')
     const today = todayIso()
@@ -153,6 +169,7 @@ export default function CreateOpportunity() {
   if (live && load.status === 'loading') return <PageSkeleton variant="form" />
 
   const progress = `${essentials.filter(f => f.filled).length} of ${essentials.length} required details supplied`
+  const today = new Date()
   const checklist = (
     <>
       <p className="text-muted">Supply these three details to start the deal. Select a field to go to it.</p>
@@ -186,7 +203,7 @@ export default function CreateOpportunity() {
         title="Create opportunity"
         eyebrow="Opportunities"
         breadcrumbs={[{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Managed opportunities', to: backTo }, { label: 'Create opportunity' }]}
-        description="Log a deal your team found. It starts as In progress, and you can register it with Zava to protect it."
+        description="Start with a topic, customer and close date. You can add the forecast and customer notes now or after you create the deal."
       />
       <PageTour
         name="Opportunity creation tour"
@@ -198,14 +215,14 @@ export default function CreateOpportunity() {
           },
           {
             title: 'Set a close date',
-            body: 'Enter the date you expect the customer to decide. Revenue and purchase timeframe are estimates you can leave blank.',
+            body: 'Choose a close-date shortcut or enter the date you expect the customer to decide. The forecast is optional.',
             target: 'opp-close',
           },
           {
             title: 'Hand off the context',
             body: isSeller
-              ? 'You are the partner contact on deals you create. Describe the customer need if you know it; add products and customer contacts after creation.'
-              : 'Choose a partner contact if you know who will work the deal. Describe the customer need now, or add context after creation.',
+              ? 'You are the partner contact on deals you create. Open optional details to describe the customer need; you can also add notes later.'
+              : 'Open optional details to choose the partner contact or describe the customer need. You can also add this information later.',
             target: 'opp-need',
           },
         ]}
@@ -244,7 +261,20 @@ export default function CreateOpportunity() {
                 onChange={customerId => setForm(f => ({ ...f, customerId }))}
                 error={customerError}
               />
-              <FormField id="opp-close" label="Estimated close date" required error={closeError} hint="When do you expect the customer to make a decision?">
+              <FormField id="opp-close" label="Estimated close date" required error={closeError} hint="Choose a shortcut or enter the date you expect the customer to decide.">
+                <div role="group" aria-label="Close date shortcuts" className="mb-2 flex flex-wrap gap-2">
+                  {[30, 90].map(days => {
+                    const date = localIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days))
+                    return (
+                      <ChoicePill key={days} selected={form.estCloseDate === date} onClick={() => setForm(f => ({ ...f, estCloseDate: date }))}>
+                        <span className="flex flex-col leading-tight">
+                          <span className="font-semibold">In {days} days</span>
+                          <span className="text-xs">{formatDate(date)}</span>
+                        </span>
+                      </ChoicePill>
+                    )
+                  })}
+                </div>
                 <TextInput
                   id="opp-close"
                   type="date"
@@ -255,53 +285,66 @@ export default function CreateOpportunity() {
                 />
               </FormField>
             </FormSection>
-            <FormSection title="Forecast and ownership" columns={2}>
-              <FormField id="opp-revenue" label="Estimated revenue" optional hint={CURRENCY.hint} error={revenueError}>
-                <TextInput
-                  id="opp-revenue"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  inputMode="decimal"
-                  value={form.estRevenue}
-                  onChange={set('estRevenue')}
-                  aria-invalid={!!revenueError}
-                />
-              </FormField>
-              <FormField id="opp-timeframe" label="Purchase timeframe" optional>
-                <Select
-                  id="opp-timeframe"
-                  value={form.purchaseTimeframe}
-                  onChange={set('purchaseTimeframe')}
-                  placeholder="Select a timeframe"
-                  options={[...PURCHASE_TIMEFRAMES]}
-                />
-              </FormField>
-              <FormField id="opp-territory" label="Territory" optional>
-                <Select id="opp-territory" value={form.territory} onChange={set('territory')} placeholder="Select a territory" options={territories} />
-              </FormField>
-              {isSeller ? (
-                <ReadOnlyField label="Partner contact" value={fullName(session.contact)} hint="Opportunities you create are assigned to you." />
-              ) : (
-                <FormField id="opp-contact" label="Partner contact" optional hint="The person at your organization who owns this deal.">
-                  <Select
-                    id="opp-contact"
-                    value={form.partnerContactId}
-                    onChange={set('partnerContactId')}
-                    placeholder="Unassigned"
-                    options={contacts.map(c => ({ value: c.id, label: `${fullName(c)} (${c.partnerRole})` }))}
-                  />
-                </FormField>
-              )}
-            </FormSection>
-            <FormSection title="Customer context">
-              <FormField id="opp-description" label="Description" optional hint="Outline the work being considered and any discussions so far.">
-                <TextArea id="opp-description" value={form.description} onChange={set('description')} />
-              </FormField>
-              <FormField id="opp-need" label="Customer need" optional hint="What problem the customer wants to solve.">
-                <TextArea id="opp-need" rows={3} value={form.customerNeed} onChange={set('customerNeed')} />
-              </FormField>
-            </FormSection>
+            <details ref={optionalDetails} className="mb-4 rounded-md border border-line">
+              <summary className="min-h-12 cursor-pointer rounded-md px-4 py-3 font-semibold text-navy hover:bg-ground">
+                Optional details{' '}
+                <span className="ml-1 font-normal text-muted">Forecast, ownership and notes</span>
+              </summary>
+              <div className="border-t border-line px-4 pt-4">
+                <FormSection title="Forecast and ownership" columns={2}>
+                  <fieldset className="col-span-full min-w-0">
+                    <legend className="mb-2 font-semibold">Purchase timeframe <span className="font-normal text-muted">(optional)</span></legend>
+                    <div className="flex flex-wrap gap-2">
+                      {PURCHASE_TIMEFRAMES.map(timeframe => (
+                        <ChoicePill
+                          key={timeframe}
+                          selected={form.purchaseTimeframe === timeframe}
+                          onClick={() => setForm(f => ({ ...f, purchaseTimeframe: f.purchaseTimeframe === timeframe ? '' : timeframe }))}
+                        >
+                          {timeframe}
+                        </ChoicePill>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <FormField id="opp-revenue" label="Estimated revenue" optional hint={CURRENCY.hint} error={revenueError}>
+                    <TextInput
+                      id="opp-revenue"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      inputMode="decimal"
+                      value={form.estRevenue}
+                      onChange={set('estRevenue')}
+                      aria-invalid={!!revenueError}
+                    />
+                  </FormField>
+                  <FormField id="opp-territory" label="Territory" optional>
+                    <Select id="opp-territory" value={form.territory} onChange={set('territory')} placeholder="Select a territory" options={territories} />
+                  </FormField>
+                  {isSeller ? (
+                    <ReadOnlyField label="Partner contact" value={fullName(session.contact)} hint="Opportunities you create are assigned to you." />
+                  ) : (
+                    <FormField id="opp-contact" label="Partner contact" optional hint="The person at your organization who owns this deal.">
+                      <Select
+                        id="opp-contact"
+                        value={form.partnerContactId}
+                        onChange={set('partnerContactId')}
+                        placeholder="Unassigned"
+                        options={contacts.map(c => ({ value: c.id, label: `${fullName(c)} (${c.partnerRole})` }))}
+                      />
+                    </FormField>
+                  )}
+                </FormSection>
+                <FormSection title="Customer context">
+                  <FormField id="opp-description" label="Description" optional hint="Outline the work being considered and any discussions so far.">
+                    <TextArea id="opp-description" value={form.description} onChange={set('description')} />
+                  </FormField>
+                  <FormField id="opp-need" label="Customer need" optional hint="What problem the customer wants to solve.">
+                    <TextArea id="opp-need" rows={3} value={form.customerNeed} onChange={set('customerNeed')} />
+                  </FormField>
+                </FormSection>
+              </div>
+            </details>
             <div className={`flex flex-wrap gap-2 pt-4 ${styles.footer}`}>
               <Button type="submit" variant="primary" icon={<Add20Regular />} pending={saving} pendingLabel="Creating…">
                 Create opportunity

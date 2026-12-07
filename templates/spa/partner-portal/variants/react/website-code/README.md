@@ -8,7 +8,7 @@ Choose **Take the site tour** on Home, **Tour this page** in the opportunity wor
 
 Home distinguishes overdue deadlines from those due today through seven calendar days ahead. Select a pipeline status to see its records for the selected close-date period. Delivered opens the distributed list; other statuses include both managed and shared deals you can access. Both worklists support topic, customer and reference searches; record breadcrumbs restore the original filters, sort and page.
 
-Create opportunity puts its three required details first. On narrow screens, expand the progress summary to jump to a field; on desktop the checklist stays beside the form.
+Create opportunity asks for a topic, an active customer and a close date. Choose a dated 30- or 90-day shortcut, or enter any date in the picker. Expand **Optional details** to select a purchase timeframe, enter a forecast, review ownership or add customer notes. Closing the section keeps your entries. On narrow screens, expand the progress summary to jump to a required field; on desktop the checklist stays beside the form.
 
 Live opportunity products use the permission-scoped Dataverse catalog: active products or bundles with eligible units and price-list items. The picker keeps an existing active price list matching the opportunity currency; if none is assigned, a matching list is assigned only when adding a catalog product, using the opportunity version to guard concurrent updates. The currency is never changed. Unambiguous Amount prices prefill the manual unit-price override; calculated or unavailable prices must be entered explicitly. Write-in products and the local mock catalog remain available.
 

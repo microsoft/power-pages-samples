@@ -28,6 +28,8 @@ export function PageTour({ name, steps, home = false }: { name: string; steps: T
   const showTarget = (id: string) => {
     const target = document.getElementById(id)
     if (!target) return
+    const disclosure = target.closest('details')
+    if (disclosure) disclosure.open = true
     if (target.tabIndex < 0) target.tabIndex = -1
     inspect.current = target
     close()
@@ -80,9 +82,10 @@ function TourCard({
     heading.current?.focus({ preventScroll: true })
     heading.current?.closest('section')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     const target = step.target && document.getElementById(step.target)
-    if (target) target.setAttribute('data-tour-highlight', '')
+    const highlight = target && (target.closest('details:not([open])')?.querySelector('summary') ?? target)
+    if (highlight) highlight.setAttribute('data-tour-highlight', '')
     return () => {
-      if (target) target.removeAttribute('data-tour-highlight')
+      if (highlight) highlight.removeAttribute('data-tour-highlight')
     }
   }, [step.target, current, replayRef])
 
