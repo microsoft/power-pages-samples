@@ -58,7 +58,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-2. React Router 7.18.3
+2. React Router 7.18.7
    https://github.com/remix-run/react-router
 ================================================================================
 
