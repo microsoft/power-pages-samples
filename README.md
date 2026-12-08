@@ -44,6 +44,7 @@ Samples are organized under `samples/`:
 - **`spa/apps/`** — full, multi-feature reference applications.
 - **`spa/snippets/`** — small, single-topic samples that each teach one capability.
 - **`server-logic/`** — server-side JavaScript that runs on the Power Pages runtime, callable from both SPA and non-SPA sites.
+- **`power-pages-sdk/`** — apps that run outside the website, such as phone apps, built with the Power Pages SDK (preview).
 
 ### Full applications (`samples/spa/apps/`)
 
@@ -78,10 +79,19 @@ Server-side JavaScript that runs on the Power Pages runtime, callable from both 
 | [Unbound Custom API Invocation](samples/server-logic/unbound-custom-api/) | Dataverse Custom APIs | Invoke an unbound Custom Action with `POST` and a parameterized unbound Custom Function with `GET` from server logic using a ready-to-import solution. |
 | [CSP Violation Reporting](samples/server-logic/csp-reporting/) | Reporting API + CSP | Receive browser-generated CSP violation reports in a defensive anonymous Server Logic endpoint while preserving antiforgery protection everywhere else. |
 
+### Power Pages SDK (`samples/power-pages-sdk/`)
+
+Apps that run outside the website, such as phone apps, and use the Power Pages SDK (preview) to sign people in and work with the site's data.
+
+| Preview | Sample | Framework | Use this sample to learn |
+| --- | --- | --- | --- |
+| <img src="samples/power-pages-sdk/311-mobile-app/screenshot.png" alt="311 mobile app screenshot" width="180" /> | [311 Mobile App](samples/power-pages-sdk/311-mobile-app/) | React Native, React + Vite | Build a phone app on a private Power Pages site with the Power Pages SDK: Microsoft Entra sign-in, reading and writing the site's data under its table permissions, and photo uploads. |
+
 ## Sample categories
 
 - [SPA Samples](samples/spa/) - SPA samples built with popular frontend frameworks and uploaded to Power Pages with the Power Platform CLI. Split into [full applications](samples/spa/apps/) and [single-topic snippets](samples/spa/snippets/).
 - [Server Logic Samples](samples/server-logic/) - server-side JavaScript that runs on the Power Pages runtime.
+- [Power Pages SDK Samples](samples/power-pages-sdk/) - apps that run outside the website, such as phone apps, built with the Power Pages SDK (preview).
 
 ## Resources
 

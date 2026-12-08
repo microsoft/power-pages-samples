@@ -1,0 +1,12 @@
+adx_entitypermission_webrole:
+- a2a672fa-1065-4801-a15a-cadd114b7735
+append: true
+appendto: true
+create: true
+delete: false
+entitylogicalname: annotation
+entityname: Attachment - Admin (all)
+id: 1274cc40-0095-40b0-a3d3-47dc678208f8
+read: true
+scope: 756150000
+write: true

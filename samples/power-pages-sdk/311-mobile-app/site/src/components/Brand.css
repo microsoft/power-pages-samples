@@ -1,0 +1,34 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--color-signal);
+  color: var(--color-navy);
+  font-family: var(--font-heading);
+  font-weight: 900;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+
+.brand-name {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+}
+
+.brand-dark .brand-name { color: var(--color-navy); }
+.brand-light .brand-name { color: #fff; }
+
+.brand-lg .brand-badge { font-size: 1.125rem; padding: 7px 10px; }
+.brand-lg .brand-name { font-size: 1.1875rem; }

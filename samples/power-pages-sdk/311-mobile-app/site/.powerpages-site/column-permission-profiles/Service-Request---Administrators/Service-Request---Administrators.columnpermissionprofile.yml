@@ -1,0 +1,9 @@
+adx_columnpermissionprofile_webrole:
+- a2a672fa-1065-4801-a15a-cadd114b7735
+allcolumnpermissions:
+- 746610000
+- 746610001
+- 746610002
+id: 6603f562-a612-4119-aefd-12eb866b2065
+profilename: Service Request - Administrators
+tablename: spa311_servicerequest

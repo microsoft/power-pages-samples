@@ -1,0 +1,3 @@
+id: 71469db9-810c-4990-a3f5-2bc6de112d21
+name: Authentication/OpenIdConnect/AzureAD/LoginClaimsMapping
+value: firstname=given_name,lastname=family_name,emailaddress1=email

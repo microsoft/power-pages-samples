@@ -1,0 +1,12 @@
+adx_entitypermission_webrole:
+- a2a672fa-1065-4801-a15a-cadd114b7735
+append: true
+appendto: true
+create: true
+delete: true
+entitylogicalname: spa311_servicerequest
+entityname: Service Request - Admin (all)
+id: 651c9d16-f546-45f4-a2a5-379d72b01aa0
+read: true
+scope: 756150000
+write: true

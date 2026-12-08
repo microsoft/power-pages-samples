@@ -1,0 +1,12 @@
+adx_entitypermission_webrole:
+- ed1908e5-6ee3-47ac-beff-f37d8c0cc33e
+append: false
+appendto: false
+create: false
+delete: false
+entitylogicalname: spa311_servicetype
+entityname: Service Type - Anonymous
+id: 1e6a4b5e-2b46-490f-b7ae-bc86d2b5b544
+read: true
+scope: 756150000
+write: false

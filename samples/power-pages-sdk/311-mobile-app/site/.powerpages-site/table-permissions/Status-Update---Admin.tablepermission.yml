@@ -1,0 +1,12 @@
+adx_entitypermission_webrole:
+- a2a672fa-1065-4801-a15a-cadd114b7735
+append: true
+appendto: true
+create: true
+delete: false
+entitylogicalname: spa311_statusupdate
+entityname: Status Update - Admin (all)
+id: 83b70646-df4e-4417-8e53-c0c6135d2395
+read: true
+scope: 756150000
+write: true

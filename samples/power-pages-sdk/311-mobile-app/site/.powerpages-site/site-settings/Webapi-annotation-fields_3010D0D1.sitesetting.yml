@@ -1,0 +1,4 @@
+id: f96c57a1-2019-4ca0-b833-910bcd4cbe8d
+name: Webapi/annotation/fields
+source: 0
+value: annotationid,subject,filename,mimetype,documentbody,isdocument,notetext,objectid,objectid_spa311_servicerequest

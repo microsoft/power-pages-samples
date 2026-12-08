@@ -1,0 +1,4 @@
+description: SPA cannot render the server CAPTCHA widget; leaving it on makes registration fail silently
+id: d40dd195-8d7b-41d1-b34e-eb27134b2b80
+name: Authentication/Registration/CaptchaEnabled
+value: false
