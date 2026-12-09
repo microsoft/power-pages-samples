@@ -14,6 +14,9 @@ Each item names an exact, case-sensitive `solutions/<uniqueName>/` folder and se
 For `publishChanges: true`, consumers import that solution with `pac solution import --publish-changes`.
 For `false` or an omitted `solutions` field, consumers import without the flag.
 The PAC publication step can include other pending customizations in the target environment; it is not solution-scoped.
+SPA entries may also declare a family-level `prerequisiteApplications` array of PAC application unique names, such as `["PowerPages_PartnerPortal_V2"]`.
+Consumers install each application in order with `pac application install --application-name <name>`, verify it is installed, and only then import solutions.
+Names are unique case-insensitively; the field is not valid on non-SPA or platform-provisioned entries.
 Platform-provisioned entries instead define the exact provisioning contract and presentation
 metadata needed by catalog consumers.
 The schema for the catalog is [`schemas/templates-manifest.schema.json`](schemas/templates-manifest.schema.json).
@@ -62,6 +65,7 @@ For a repository-artifact template:
 
 1. Open the template folder.
 1. Choose the variant you want to install.
+1. Install any applications listed in the template's `prerequisiteApplications`.
 1. Follow the template README to pack and import the family's shared unmanaged solutions.
 1. Import the seed data separately when the template includes `seed-data/data.json`.
 1. Deploy the website content from the variant's `website-code/` folder as described in the template README.

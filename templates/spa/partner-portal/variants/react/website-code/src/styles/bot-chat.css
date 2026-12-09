@@ -1,0 +1,31 @@
+html,
+body {
+  margin: 0;
+  block-size: 100%;
+  background: #ffffff;
+  color: #172b3a;
+  font:
+    14px/1.5 'Segoe UI',
+    sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+#bot-status {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 1rem;
+}
+
+#bot-status[role='alert'] {
+  color: #a4262c;
+  background: #f3f6f8;
+}
+
+#webchat {
+  flex: 1 1 auto;
+  min-block-size: 0;
+}

@@ -261,8 +261,35 @@ function validateEnums(template, label, result) {
     }
   }
 
+  validatePrerequisiteApplications(template, label, result);
   validateCreateWebsiteApiMetadata(template, label, result);
   validateRepositoryArtifactMetadata(template, label, result);
+}
+
+function validatePrerequisiteApplications(template, label, result) {
+  if (!Object.hasOwn(template, "prerequisiteApplications")) {
+    return;
+  }
+
+  if (template.kind !== "spa") {
+    result.errors.push(`Template "${label}" prerequisiteApplications is supported only for SPA templates.`);
+  }
+
+  if (!Array.isArray(template.prerequisiteApplications)) {
+    return;
+  }
+
+  // PAC application unique names are case-insensitive; schema uniqueItems is not.
+  const seen = new Set();
+  for (const name of template.prerequisiteApplications) {
+    if (typeof name !== "string") {
+      continue;
+    }
+    if (seen.has(name.toLowerCase())) {
+      result.errors.push(`Template "${label}" declares duplicate prerequisite application "${name}".`);
+    }
+    seen.add(name.toLowerCase());
+  }
 }
 
 function isCreateWebsiteApiTemplate(template) {
