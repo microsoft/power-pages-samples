@@ -1,0 +1,269 @@
+/* Hero — navy band with rounded bottom corners, matching the mobile app */
+.home-hero {
+  position: relative;
+  background: var(--color-navy);
+  border-radius: 0 0 32px 32px;
+  padding: 88px 0 72px;
+  /* Deliberately no `overflow: hidden`: the SearchBar renders its suggestion list as an
+     absolutely-positioned child, and an ancestor's overflow clip would cut it off at the
+     hero's bottom edge. */
+}
+
+.home-hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.home-hero-eyebrow {
+  color: var(--color-signal);
+  font-family: var(--font-heading);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+
+.home-hero-title {
+  color: #fff;
+  font-size: 3.75rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  max-width: 760px;
+  margin-bottom: 20px;
+}
+
+.home-hero-title-accent {
+  color: var(--color-signal);
+}
+
+.home-hero-subtitle {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 1.1875rem;
+  max-width: 560px;
+  margin-bottom: 32px;
+  line-height: 1.6;
+}
+
+.home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 40px;
+}
+
+.home-hero-btn-outline {
+  background: transparent;
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+}
+.home-hero-btn-outline:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: #fff;
+}
+.home-hero-btn-outline:focus-visible,
+.home-hero .btn:focus-visible {
+  outline-color: var(--color-signal);
+}
+
+.home-hero-search {
+  width: 100%;
+  max-width: 560px;
+}
+
+.home-hero-search-label {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.875rem;
+  margin-bottom: 10px;
+}
+
+/* Sections */
+.home-section {
+  padding: 72px 0 0;
+}
+
+.home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.home-section-title {
+  font-size: 1.875rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.home-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+/* Category tint helpers (colour pairs shared with the mobile app) */
+.tint-roads { --tint-fg: var(--cat-roads); --tint-bg: var(--cat-roads-bg); }
+.tint-waste { --tint-fg: var(--cat-waste); --tint-bg: var(--cat-waste-bg); }
+.tint-parks { --tint-fg: var(--cat-parks); --tint-bg: var(--cat-parks-bg); }
+.tint-water { --tint-fg: var(--cat-water); --tint-bg: var(--cat-water-bg); }
+.tint-neighbourhood { --tint-fg: var(--cat-neighbourhood); --tint-bg: var(--cat-neighbourhood-bg); }
+.tint-signal { --tint-fg: var(--color-accent-text); --tint-bg: var(--color-accent-tint); }
+.tint-navy { --tint-fg: var(--color-navy); --tint-bg: var(--color-primary-tint); }
+
+/* Popular problems */
+.home-topics-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
+}
+
+.home-topic-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 20px;
+  border-radius: var(--radius-lg);
+  text-decoration: none;
+}
+
+.home-topic-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tint-bg);
+  color: var(--tint-fg);
+}
+
+.home-topic-label {
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* How it works */
+.home-how-section {
+  padding-bottom: 88px;
+}
+
+.home-how {
+  background: var(--color-navy);
+  border-radius: var(--radius-xl);
+  padding: 48px;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 2.4fr;
+  gap: 48px;
+  align-items: start;
+}
+
+.home-how-title {
+  color: #fff;
+  margin-bottom: 12px;
+}
+
+.home-how-subtitle {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.home-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+}
+
+.home-step {
+  position: relative;
+}
+
+/* Connector between step markers, like the app's progress tracker */
+.home-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 17px;
+  left: 44px;
+  right: -16px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.home-step-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 0.9375rem;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  margin-bottom: 18px;
+}
+
+.home-step:last-child .home-step-num {
+  background: var(--color-signal);
+  border-color: var(--color-signal);
+  color: var(--color-navy);
+}
+
+.home-step-title {
+  font-family: var(--font-heading);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 6px;
+}
+
+.home-step-desc {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Responsive */
+@media (max-width: 1000px) {
+  .home-topics-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 900px) {
+  .home-hero-title { font-size: 2.75rem; }
+  .home-how { grid-template-columns: 1fr; gap: 32px; }
+  .home-steps { grid-template-columns: repeat(2, 1fr); row-gap: 32px; }
+  .home-step:nth-child(2)::after { display: none; }
+}
+
+@media (max-width: 600px) {
+  .home-hero { padding: 56px 0 48px; border-radius: 0 0 24px 24px; }
+  .home-hero-title { font-size: 2.25rem; }
+  .home-hero-subtitle { font-size: 1.0625rem; }
+  .home-hero-actions { width: 100%; }
+  .home-hero-actions .btn { flex: 1 1 100%; }
+  .home-topics-grid { grid-template-columns: repeat(2, 1fr); }
+  .home-section { padding-top: 48px; }
+  .home-section-title { font-size: 1.5rem; }
+  .home-how-section { padding-bottom: 56px; }
+  .home-how { padding: 32px 24px; }
+  .home-steps { grid-template-columns: 1fr; }
+  .home-step::after { display: none; }
+}

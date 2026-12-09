@@ -1,0 +1,13 @@
+adx_entitypermission_webrole:
+- ed7add57-ddbb-42f7-9e93-bd6712ef898d
+- a2a672fa-1065-4801-a15a-cadd114b7735
+append: true
+appendto: true
+create: false
+delete: false
+entitylogicalname: spa311_category
+entityname: Category - Authenticated
+id: 289c56f7-daee-4aff-afa7-483b2f5fa9b8
+read: true
+scope: 756150000
+write: false

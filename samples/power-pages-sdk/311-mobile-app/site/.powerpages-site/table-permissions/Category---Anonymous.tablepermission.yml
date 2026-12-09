@@ -1,0 +1,12 @@
+adx_entitypermission_webrole:
+- ed1908e5-6ee3-47ac-beff-f37d8c0cc33e
+append: false
+appendto: false
+create: false
+delete: false
+entitylogicalname: spa311_category
+entityname: Category - Anonymous
+id: f71b02bc-ab94-4b20-901e-e76045d84db9
+read: true
+scope: 756150000
+write: false

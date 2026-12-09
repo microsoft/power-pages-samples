@@ -23,6 +23,7 @@ Samples live under `samples/`, grouped by how they are delivered to Power Pages:
   - **`spa/snippets/<topic>/<variant>/`** - a snippet family: several variants of one topic, each its own React app, with a parent `README.md` that indexes them. Variants are still React-only and still have no framework subfolder. See `spa/snippets/file-upload/` (with `notes/`, `file-column/`, `sharepoint/`, `azure-blob/` variants) as the reference.
 - **`traditional/<name>/`** - non-SPA sites built with Liquid and web templates on the enhanced data model.
 - **`server-logic/<name>/`** - server-side JavaScript that runs on the Power Pages runtime and can be called from both SPA and non-SPA sites.
+- **`power-pages-sdk/<name>/`** - apps that run outside the website, such as phone apps, and use the Power Pages SDK to sign people in and work with the site's data. A sample can include the site it connects to.
 
 ### Where does my sample go?
 
@@ -31,6 +32,7 @@ Samples live under `samples/`, grouped by how they are delivered to Power Pages:
 - A **full, multi-feature** application → **`spa/apps/`**. As an objective test, choose `apps/` when the sample has **multiple routes/pages _and_ touches more than one Dataverse table or feature area**, or when it ships **more than one framework port**.
 - A **non-SPA** (Liquid / web template) site → **`traditional/`**.
 - A reusable **server-side** function → **`server-logic/`**.
+- An app that runs **outside** the website (for example a phone app) and uses the Power Pages SDK → **`power-pages-sdk/`**.
 
 **Snippet → app graduation:** a snippet becomes an app when it grows a second framework port (e.g. an Angular or Vue version is added). At that point, move it from `spa/snippets/<topic>/` to `spa/apps/<name>/<framework>/` so every port shares one parent. Apps are named with a `-website` or `-template` suffix (e.g. `car-sales-website`, `vue-admin-template`), so rename the topic folder accordingly on graduation (a `payments` snippet becomes `apps/payments-website/react/`, not `apps/payments/react/`).
 

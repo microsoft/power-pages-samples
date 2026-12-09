@@ -1,0 +1,3 @@
+id: 8fb5ba00-76ed-f111-84e7-e4fade55d1e0
+name: Authentication/BearerAuthentication/Protocol
+value: OpenIdConnect

@@ -1,0 +1,13 @@
+adx_entitypermission_webrole: []
+append: true
+appendto: true
+create: true
+delete: false
+entitylogicalname: annotation
+entityname: Attachment - On own requests
+id: 7e4a1f62-9d3c-4b05-a147-8b2e3d5c1f33
+parententitypermission: 3b0f7c1e-5a2d-4c8e-9f61-2d7a4b8c0e11
+parentrelationship: spa311_servicerequest_Annotations
+read: false
+scope: 756150003
+write: false

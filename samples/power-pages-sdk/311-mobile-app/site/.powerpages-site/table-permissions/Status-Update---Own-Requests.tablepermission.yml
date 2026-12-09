@@ -1,0 +1,13 @@
+adx_entitypermission_webrole: []
+append: false
+appendto: false
+create: false
+delete: false
+entitylogicalname: spa311_statusupdate
+entityname: Status Update - On own requests
+id: 5c2e8d40-7b1f-4a93-8e25-6f0d1c3a9b22
+parententitypermission: 3b0f7c1e-5a2d-4c8e-9f61-2d7a4b8c0e11
+parentrelationship: spa311_ServiceRequest_StatusUpdate
+read: true
+scope: 756150003
+write: false

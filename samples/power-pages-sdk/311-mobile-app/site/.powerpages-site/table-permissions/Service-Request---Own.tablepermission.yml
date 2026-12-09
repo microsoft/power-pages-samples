@@ -1,0 +1,13 @@
+adx_entitypermission_webrole:
+- ed7add57-ddbb-42f7-9e93-bd6712ef898d
+append: true
+appendto: true
+contactrelationship: spa311_Contact_ServiceRequest
+create: true
+delete: false
+entitylogicalname: spa311_servicerequest
+entityname: Service Request - Own (signed-in user)
+id: 3b0f7c1e-5a2d-4c8e-9f61-2d7a4b8c0e11
+read: true
+scope: 756150001
+write: false

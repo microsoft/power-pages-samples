@@ -1,0 +1,7 @@
+adx_columnpermissionprofile_webrole:
+- ed7add57-ddbb-42f7-9e93-bd6712ef898d
+allcolumnpermissions:
+- 746610001
+id: 84f9cbe7-7e43-4895-82fe-79fe986c17e7
+profilename: Service Request - Residents
+tablename: spa311_servicerequest

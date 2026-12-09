@@ -1,0 +1,3 @@
+id: 38e851aa-a582-4b34-8d1e-03da3d49356e
+name: Authentication/OpenIdConnect/AzureAD/Scope
+value: openid email profile

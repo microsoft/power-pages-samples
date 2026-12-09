@@ -1,0 +1,39 @@
+.track-result {
+  animation: fadeInUp 0.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-result {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .track-result .card {
+    padding: 20px;
+  }
+}
+
+.track-mine { padding: 8px 0; }
+.track-mine-head { display: flex; align-items: center; gap: 10px; padding: 16px 24px 8px; }
+.track-mine-head h2 { font-size: 1.0625rem; margin: 0; }
+.track-mine-head span { font-size: 0.75rem; font-weight: 600; color: var(--color-text-muted); background: var(--color-surface-alt); border-radius: 999px; padding: 2px 8px; }
+.track-mine-empty { padding: 8px 24px 20px; color: var(--color-text-muted); font-size: 0.9375rem; }
+.track-mine-empty p { margin-bottom: 14px; }
+.track-mine-list { list-style: none; margin: 0; padding: 0; }
+.track-mine-list li + li { border-top: 1px solid var(--color-border); }
+.track-mine-list button {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 24px; background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit;
+}
+.track-mine-list button:hover { background: var(--color-surface-alt); }
+.track-mine-list button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.track-mine-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.track-mine-main strong { font-size: 0.9375rem; font-weight: 600; }
+.track-mine-main small { font-size: 0.8125rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-mine-num { font-family: var(--font-mono); }
+.track-mine-list .badge { flex-shrink: 0; }
+
+@media (max-width: 600px) {
+  .track-mine-head, .track-mine-list button { padding-left: 16px; padding-right: 16px; }
+}

@@ -1,0 +1,4 @@
+id: 8fcc93dd-ee6f-468a-bd1f-bf3b362769e8
+name: Site/FileManagement/SupportedMimeType
+source: 0
+value: image/jpeg;image/png;image/gif;image/bmp;image/webp;image/heic;image/heif;application/pdf;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document
