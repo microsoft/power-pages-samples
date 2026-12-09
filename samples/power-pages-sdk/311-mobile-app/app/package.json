@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "react": "18.2.0",
-    "react-native": "0.74.5",
+    "react-native": "0.88.2",
     "react-native-app-auth": "^7.2.0",
     "react-native-image-picker": "^7.1.2",
     "react-native-keychain": "^8.2.0",
