@@ -1,0 +1,4 @@
+description: Enable owned customer attachment creation and reads; native updates and trusted subjects remain restricted.
+id: 18b9a9ba-1604-467f-868a-40eb2cbbab6b
+name: Webapi/annotation/enabled
+value: true

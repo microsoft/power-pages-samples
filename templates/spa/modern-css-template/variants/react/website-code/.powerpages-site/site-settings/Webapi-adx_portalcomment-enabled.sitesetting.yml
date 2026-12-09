@@ -1,0 +1,4 @@
+description: Enable owned customer attachment comments; native direction and trusted subject writes remain restricted.
+id: f203884c-7cb6-439c-a0f0-76062a41ae23
+name: Webapi/adx_portalcomment/enabled
+value: true
