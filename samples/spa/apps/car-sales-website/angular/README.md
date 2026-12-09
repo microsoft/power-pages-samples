@@ -1,6 +1,6 @@
 # Power Pages - SPA - Car Sales Website
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.3.29.
+This project uses [Angular CLI](https://github.com/angular/angular-cli) 22 and the `@angular/build` application builder.
 
 This is an angular implementation of [car-sales-website](../react/) converted using GitHub Copilot.
 
@@ -12,7 +12,8 @@ This is a modern web application for managing car sales, inventory, and customer
 
 ## Pre-requisites
 
-Run `npm install -g @angular/cli` to install Angular CLI.
+Use Node.js 22.22.3+, 24.15.0+, or 26+ as specified in `package.json`.
+Run CLI commands through `npx ng` to use the project's installed version.
 
 ## Installation
 
@@ -31,13 +32,13 @@ Run `npm install -g @angular/cli` to install Angular CLI.
 
 ## Development server
 
-The `fast-uri` override keeps AJV's URI parser on the patched version for [GHSA-333x-w4r6-6crp](https://github.com/advisories/GHSA-333x-w4r6-6crp) and related advisories.
-Remove it once the Angular dependency tree resolves a patched parser without an override.
+The Angular 22 CLI no longer depends on `pacote`, which brought in vulnerable `tar` releases.
+The application builder and Vitest replace the webpack/Karma tooling that depended on vulnerable `glob`, `terser`, `http-proxy-middleware`, and `websocket-driver` releases.
 
 To start a local development server, run:
 
 ```powershell
-ng serve
+npm start
 ```
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
@@ -47,13 +48,13 @@ Once the server is running, open your browser and navigate to `http://localhost:
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
 
 ```powershell
-ng generate component component-name
+npx ng generate component component-name
 ```
 
 For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
 
 ```powershell
-ng generate --help
+npx ng generate --help
 ```
 
 ## Building
@@ -61,25 +62,28 @@ ng generate --help
 To build the project run:
 
 ```powershell
-ng build
+npm run build
 ```
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
 ## Running unit tests
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+Run the unit tests with [Vitest](https://vitest.dev/) through Angular's unit-test builder:
 
 ```powershell
-ng test
+npm test -- --watch=false
 ```
+
+Tests use jsdom and do not require a Chrome installation.
+Use `npm test -- --watch` to rerun tests while editing.
 
 ## Running end-to-end tests
 
 For end-to-end (e2e) testing, run:
 
 ```powershell
-ng e2e
+npx ng e2e
 ```
 
 Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.

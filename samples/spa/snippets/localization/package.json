@@ -14,11 +14,11 @@
     "@emotion/styled": "^11.11.0",
     "@mui/icons-material": "^5.15.0",
     "@mui/material": "^5.15.0",
-    "i18next": "^26.2.0",
+    "i18next": "^26.3.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-i18next": "^17.0.8",
-    "react-router-dom": "^7.18.2"
+    "react-router-dom": "^7.18.5"
   },
   "devDependencies": {
     "@types/node": "^22.15.21",
@@ -27,8 +27,8 @@
     "@typescript-eslint/eslint-plugin": "^8.59.0",
     "@typescript-eslint/parser": "^8.59.0",
     "@vitejs/plugin-react": "^4.0.0",
-    "eslint": "^8.0.0",
-    "eslint-plugin-react-hooks": "^4.6.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.0",
     "typescript": "^5.0.0",
     "vite": "^6.4.4"
@@ -38,7 +38,7 @@
     "@babel/core": "7.29.6",
     "js-yaml": "4.3.2",
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.10"
     }
   }
 }
