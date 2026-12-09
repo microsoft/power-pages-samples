@@ -93,7 +93,7 @@ const LanguageSelector = () => {
 
 ## Prerequisites
 
-- Node.js (v16 or higher)
+- Node.js 22 LTS or later
 - npm (v7 or higher)
 - Basic knowledge of React and TypeScript
 
@@ -113,6 +113,10 @@ const LanguageSelector = () => {
    ```
 
 ## Development
+
+The `minimatch` override pins the TypeScript ESLint dependency to 11.0.10 for [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) and [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+Remove it when TypeScript ESLint requires a patched version itself.
+ESLint 9 uses `eslint.config.js`; run `npm run lint` to check the source.
 
 To start the development server:
 
