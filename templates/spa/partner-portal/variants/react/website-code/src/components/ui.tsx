@@ -259,6 +259,7 @@ export function Button({
 }
 
 export function ButtonLink({
+  id,
   to,
   variant = 'secondary',
   size = 'md',
@@ -266,6 +267,7 @@ export function ButtonLink({
   className,
   icon,
 }: {
+  id?: string
   to: string
   variant?: Variant
   size?: 'sm' | 'md'
@@ -280,6 +282,7 @@ export function ButtonLink({
     <FluentButton
       {...preload(to)}
       as="a"
+      id={id}
       href={to}
       onClick={onClick}
       appearance={APPEARANCE[variant]}

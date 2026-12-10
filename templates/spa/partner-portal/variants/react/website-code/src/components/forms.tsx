@@ -348,6 +348,8 @@ function focusField(event: MouseEvent<HTMLAnchorElement>, id: string) {
   const target = document.getElementById(id)
   if (!target) return
   event.preventDefault()
+  const disclosure = target.closest('details')
+  if (disclosure) disclosure.open = true
   target.scrollIntoView({ block: 'center' })
   target.focus({ preventScroll: true })
 }

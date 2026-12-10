@@ -10,6 +10,8 @@ import { formatCurrency, formatDate } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { KEEP_NOTICE } from '../../lib/notice'
 import { PageSkeleton } from '../../components/skeletons'
+import { PageTour } from '../../components/PageTour'
+import { listReturnTo } from './useOpportunityList'
 import { loadOpportunityWorkspace } from '../../services/loaders'
 import { useLiveLoad } from '../../services/useLiveLoad'
 import { OpportunityLoadError } from '../../services/opportunitiesView'
@@ -30,11 +32,12 @@ export default function OpportunitySummary() {
   const { accept, decline } = useDistributedResponse()
   const [confirm, setConfirm] = useState<'accept' | 'decline' | null>(null)
   const id = params.get('id') ?? ''
+  const backTo = listReturnTo(OPP_ROUTES.distributed, params)
   const load = useLiveLoad(id ? `opp:summary:${id}` : null, signal => loadOpportunityWorkspace(id, {}, signal))
   const opp = load.result?.found === false ? undefined : distributedOpportunities(db, session).find(o => o.id === id)
   const crumbs = [
     { label: 'Opportunities', to: OPP_ROUTES.home },
-    { label: 'Distributed opportunities', to: OPP_ROUTES.distributed },
+    { label: 'Distributed opportunities', to: backTo },
     { label: opp?.topic ?? 'Opportunity summary' },
   ]
 
@@ -47,7 +50,7 @@ export default function OpportunitySummary() {
     return (
       <Container>
         <PageHeader title="Opportunity summary" breadcrumbs={crumbs} />
-        <NoAccess backTo={OPP_ROUTES.distributed} backLabel="Back to distributed opportunities" />
+        <NoAccess backTo={backTo} backLabel="Back to distributed opportunities" />
       </Container>
     )
   }
@@ -74,7 +77,11 @@ export default function OpportunitySummary() {
           </>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <PageTour name="Lead review tour" steps={[
+        { title: 'Check the fit', body: 'Read the customer need, territory and estimated close date. Use the reference code to identify this lead when discussing it with your team.', target: 'lead-summary' },
+        { title: 'Decide who works the deal', body: 'Check Respond by. Accept moves the lead to your managed list; decline returns it to Zava. Reviewing this page takes neither action.' },
+      ]} />
+      <div id="lead-summary" className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Panel title="Opportunity details">
           <DetailList
             items={[
@@ -125,7 +132,7 @@ export default function OpportunitySummary() {
         opp={confirm === 'decline' ? opp : null}
         onClose={() => setConfirm(null)}
         onDecline={async input => {
-          if (await decline(opp, input)) navigate(OPP_ROUTES.distributed, KEEP_NOTICE)
+          if (await decline(opp, input)) navigate(backTo, KEEP_NOTICE)
         }}
       />
     </Container>

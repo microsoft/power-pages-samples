@@ -28,7 +28,7 @@ import { Container } from '../../components/Layout'
 import { AppLink, ButtonLink, PageHeader, StatusBadge, useMediaQuery } from '../../components/ui'
 import { useApp } from '../../store/AppStore'
 import { can, customerAccounts, customerContacts, distributedOpportunities, managedOpportunities } from '../../lib/access'
-import { formatCompactCurrency, formatCurrency, formatDate, fullName } from '../../lib/format'
+import { daysUntil, formatCompactCurrency, formatCurrency, formatDate, fullName } from '../../lib/format'
 import { PageSkeleton } from '../../components/skeletons'
 import { useLiveLoad } from '../../services/useLiveLoad'
 import { loadCustomerLists } from '../../services/customers'
@@ -36,7 +36,7 @@ import { loadOpportunityRows } from '../../services/opportunities'
 import type { CachePatch } from '../../services/loaders'
 import { BADGE_WARNING_FG } from '../../theme/fluentTheme'
 import { FigureStrip, type GlanceFigure } from '../home/PipelineGlance'
-import { daysUntil, isClosed, sumRevenue } from '../home/pipeline'
+import { isClosed, sumRevenue } from '../home/pipeline'
 import { ACCOUNTS_URL, CONTACTS_URL, CREATE_ACCOUNT_URL, createContactUrl, editAccountUrl, editContactUrl } from './shared'
 import { LoadError } from './LoadError'
 
@@ -218,7 +218,10 @@ export default function CustomersHome() {
   for (const o of openOpps) if (o.customerId) openByAccount.set(o.customerId, [...(openByAccount.get(o.customerId) ?? []), o])
   const pipelineAccounts = accounts.filter(a => openByAccount.has(a.id))
   const pipelineOf = (a: Account) => sumRevenue(openByAccount.get(a.id) ?? [])
-  const recent = (iso: string) => daysUntil(iso) >= -30
+  const recent = (iso: string) => {
+    const days = daysUntil(iso)
+    return days !== undefined && days >= -30
+  }
   const newRecords = accounts.filter(a => recent(a.createdOn)).length + contacts.filter(c => recent(c.createdOn)).length
 
   const issues: Issue[] = [

@@ -76,6 +76,16 @@ button:focus-visible:not([class*='fui-']),
 
 tbody tr { background-color: white; }
 
+.partner-guide-launch {
+  display: inline-flex; align-items: center; gap: .45rem; min-height: 36px;
+  color: var(--color-teal-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+.partner-guide {
+  padding: clamp(16px, 2vw, 24px); margin-bottom: 20px; border: 1px solid var(--color-line);
+  border-radius: 6px; background: linear-gradient(115deg, var(--color-teal-dim), var(--color-surface) 62%);
+}
+.fui-FluentProvider [data-tour-highlight] { outline: 2px solid var(--color-teal); outline-offset: 3px; }
+
 /* Loading skeletons appear only after 150ms, so fast loads go straight to content without a skeleton flash.
    Page navigation motion (M3 fade through, and the skeleton → content handoff) runs in App.tsx's RouteContent. */
 @keyframes fadeIn {

@@ -44,7 +44,7 @@ const pages = [
   { path: ACCOUNT, first: 'acc-name', minimum: 8 },
   { path: '/customers/customer-contacts/create-customer-contact-form/', first: 'ct-first', minimum: 8 },
   { path: '/customers/customer-contacts/edit-customer-contact/?id=c-adv-1', first: 'ct-first', minimum: 8 },
-  { path: `${OPP}/create-opportunity/`, first: 'opp-topic', minimum: 9, exactColumn: true },
+  { path: `${OPP}/create-opportunity/`, first: 'opp-topic', minimum: 3, exactColumn: true },
   { path: DETAIL, first: 'od-topic', minimum: 9, exactColumn: true },
   { path: '/profile/', first: 'pf-first', minimum: 5, bounded: true },
   { path: '/profile/parent-account/', first: 'pa-name', minimum: 6 },
@@ -70,10 +70,15 @@ const pageTests = [1440, 390, 320].flatMap(width => pages.map(c => ({
     await first.waitFor()
     // Opportunity notes/contact-add remain separate forms; measure the information form itself.
     const form = first.locator('xpath=ancestor::form[1]')
-    const controls = await alignedControls(form, c.minimum, c.auth ? 440 : 640)
+    const essentials = c.first === 'opp-topic' ? form.getByRole('group', { name: 'Deal essentials', exact: true }) : form
+    const controls = await alignedControls(essentials, c.minimum, c.auth ? 440 : 640)
     if (c.exactColumn) {
       const expected = width === 1440 ? 640 : width - 88
       for (const c of controls) assert.ok(Math.abs(c.width - expected) <= 2, `${c.id}: expected ${expected}px, got ${c.width}px`)
+      if (c.first === 'opp-topic') {
+        await form.locator('details > summary').click()
+        await alignedControls(form, 8, 640)
+      }
     }
     if (c.auth) {
       const expected = width === 1440 ? 440 : width - 48

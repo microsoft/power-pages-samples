@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Avatar,
   Body1,
@@ -442,6 +442,10 @@ const FOOTER_LINKS = [
 
 function Footer() {
   const s = useStyles()
+  const location = useLocation()
+  const home = location.pathname === '/'
+  const query = new URLSearchParams(home ? location.search : '')
+  query.set('tour', '1')
   const onClick = useLinkClick()
   const preload = useRoutePreload()
   return (
@@ -449,6 +453,11 @@ function Footer() {
       <div className={mergeClasses('max-w-[1440px] mx-auto px-6 py-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3', s.footerText)}>
         <nav aria-label="Footer">
           <ul className="flex flex-wrap gap-x-6 gap-y-1">
+            <li>
+              <RouterLink data-tour-replay="" to={{ pathname: '/', search: query.toString(), hash: home ? location.hash : '' }} state={home ? location.state : null} replace={home} className={s.footerLink}>
+                Replay site tour
+              </RouterLink>
+            </li>
             {FOOTER_LINKS.map(l => (
               <li key={l.to}>
                 <Link {...preload(l.to)} href={l.to} onClick={onClick(l.to)} className={s.footerLink}>
@@ -605,7 +614,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     if (!main) return
     // Lazy pages can render after the navigation effect. Observe content, not filter/query changes.
     const focusHeading = () => {
-      const heading = main.querySelector<HTMLElement>('h1')
+      const heading = main.querySelector<HTMLElement>('[data-tour-title]') ?? main.querySelector<HTMLElement>('h1')
       if (!heading?.getClientRects().length) return
       heading.tabIndex = -1
       heading.focus({ preventScroll: true })

@@ -54,6 +54,23 @@ export function formatDate(value?: string): string {
   return date ? mediumDate.format(date) : value
 }
 
+export const localIsoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/** Compare calendar dates in the visitor's time zone, without dividing a DST-shortened day by 24 hours. */
+export function daysUntil(iso?: string): number | undefined {
+  if (!iso) return undefined
+  const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const date = Date.parse(`${iso.slice(0, 10)}T00:00:00Z`)
+  return Number.isFinite(date) ? (date - today) / 86_400_000 : undefined
+}
+
+export function deadlineWindow(days: number | undefined) {
+  if (days === undefined) return undefined
+  if (days < 0) return 'overdue'
+  return days <= 7 ? 'upcoming' : 'later'
+}
+
 /** Numeric MM/DD/YYYY date for CSV exports and other machine-friendly output. */
 export function formatDateNumeric(value?: string): string {
   if (!value) return ''

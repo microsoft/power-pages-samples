@@ -1,9 +1,8 @@
 import type { CSSProperties } from 'react'
-import type { DealRegistration, Opportunity } from '../../data/types'
-import { CLOSED_OPP_STATUSES, managedRoute, OPP_ROUTES } from '../opportunities/oppUtils'
+import type { DealRegistration, Opportunity, OpportunityStatus } from '../../data/types'
+import { CLOSED_OPP_STATUSES, managedRoute, OPP_ROUTES, statusFilterFor } from '../opportunities/oppUtils'
 import { PALETTE } from '../../theme/fluentTheme'
-
-export const DAY_MS = 86_400_000
+import { daysUntil, deadlineWindow, localIsoDate } from '../../lib/format'
 
 /**
  * Chart series from the approved home dashboard proposal (docs\home-dashboard-proposal.html, `--s-*` variables).
@@ -68,7 +67,7 @@ export const CLOSE_PERIODS: { id: ClosePeriod; label: string; phrase: string }[]
   { id: 'next90', label: 'Next 90 days', phrase: 'closing in the next 90 days' },
 ]
 
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const closePeriod = (value: string | null) => CLOSE_PERIODS.find(p => p.id === value) ?? CLOSE_PERIODS[0]
 
 export const isClosed = (o: Opportunity) => CLOSED_OPP_STATUSES.has(o.status)
 
@@ -79,9 +78,9 @@ function periodRange(period: ClosePeriod, now = new Date()): [string, string] | 
   if (period === 'all') return null
   if (period === 'quarter') {
     const start = Math.floor(now.getMonth() / 3) * 3
-    return [isoDay(new Date(now.getFullYear(), start, 1)), isoDay(new Date(now.getFullYear(), start + 3, 0))]
+    return [localIsoDate(new Date(now.getFullYear(), start, 1)), localIsoDate(new Date(now.getFullYear(), start + 3, 0))]
   }
-  return [isoDay(now), isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 90))]
+  return [localIsoDate(now), localIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 90))]
 }
 
 export function inPeriod(rows: Opportunity[], period: ClosePeriod): Opportunity[] {
@@ -90,16 +89,38 @@ export function inPeriod(rows: Opportunity[], period: ClosePeriod): Opportunity[
   return rows.filter(o => closeDateOf(o) >= range[0] && closeDateOf(o) <= range[1])
 }
 
-/** Whole days from today (local) until an ISO date; negative when past. */
-export function daysUntil(iso: string): number {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
-  const now = new Date()
-  return Math.round((new Date(y, m - 1, d).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY_MS)
+export function closesWithin30Days(o: Opportunity) {
+  const days = daysUntil(o.estCloseDate)
+  return !isClosed(o) && days !== undefined && days >= 0 && days <= 30
+}
+
+export function opportunityDeadlines(distributed: Opportunity[], registrations: DealRegistration[]) {
+  const leads = distributed.map(o => ({ o, window: deadlineWindow(daysUntil(o.expiryDate)) }))
+  const overdueLeads = leads.filter(l => l.window === 'overdue').length
+  const upcomingLeads = leads.filter(l => l.window === 'upcoming').length
+  const attention = [
+    ...leads.filter(l => l.window === 'overdue' || l.window === 'upcoming').map(({ o }) => ({
+      key: o.id, type: 'Distributed opportunity response', headline: o.topic, to: OPP_ROUTES.summary(o.id),
+      action: 'Review opportunity', deadline: o.expiryDate,
+    })),
+    ...registrations.filter(r => r.status === 'Expiring').map(r => ({
+      key: r.id, type: 'Deal registration renewal', headline: r.name, to: OPP_ROUTES.details(r.opportunityId),
+      action: 'Extend registration', deadline: r.expirationDate,
+    })),
+  ].sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))
+  const windows = attention.map(a => deadlineWindow(daysUntil(a.deadline)))
+  return {
+    attention,
+    overdue: windows.filter(w => w === 'overdue').length,
+    upcoming: windows.filter(w => w === 'upcoming').length,
+    responseDue: overdueLeads + upcomingLeads > 0,
+    responseHint: `${overdueLeads} overdue · ${upcomingLeads} due within 7 days`,
+  }
 }
 
 export function relativeDay(days: number): string {
   if (days < -1) return `${-days} days overdue`
-  if (days === -1) return 'Yesterday'
+  if (days === -1) return '1 day overdue'
   if (days === 0) return 'Today'
   if (days === 1) return 'Tomorrow'
   return `In ${days} days`
@@ -116,6 +137,7 @@ export interface Slice {
 }
 
 export interface StatusSlice extends Slice {
+  name: OpportunityStatus
   open: boolean
 }
 
@@ -144,12 +166,9 @@ export function registrationBreakdown(regs: DealRegistration[]): Slice[] {
 }
 
 /** Where a status row on the dashboard leads. Delivered opportunities live in the distributed list. */
-export function statusHref(status: string, canDistributed: boolean): string {
-  if (status === 'Delivered') return canDistributed ? OPP_ROUTES.distributed : managedRoute()
-  if (status === 'Won') return managedRoute({ status: 'won' })
-  if (status === 'Lost') return managedRoute({ status: 'lost' })
-  if (status === 'Canceled') return managedRoute({ status: 'all' })
-  return managedRoute()
+export function statusHref(status: OpportunityStatus, period: ClosePeriod): string {
+  const to = status === 'Delivered' ? OPP_ROUTES.distributed : managedRoute({ view: 'combined', status: statusFilterFor(status) })
+  return period === 'all' ? to : `${to}${to.includes('?') ? '&' : '?'}period=${period}`
 }
 
 /* ---------------------------------- Colour --------------------------------- */

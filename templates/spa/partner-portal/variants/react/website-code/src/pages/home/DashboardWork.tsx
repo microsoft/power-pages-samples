@@ -23,10 +23,10 @@ import {
 import { ErrorCircle16Regular, Warning16Regular } from '@fluentui/react-icons'
 import type { Opportunity } from '../../data/types'
 import { useApp } from '../../store/AppStore'
-import { formatCurrency, formatDate } from '../../lib/format'
+import { daysUntil, deadlineWindow, formatCurrency, formatDate } from '../../lib/format'
 import { AppLink, StatusBadge, useMediaQuery } from '../../components/ui'
 import { BADGE_WARNING_FG } from '../../theme/fluentTheme'
-import { daysUntil, relativeDay } from './pipeline'
+import { relativeDay } from './pipeline'
 
 const MIDDOT = '\u00B7'
 const EM_DASH = '\u2014'
@@ -37,7 +37,7 @@ export interface AttentionItem {
   headline: string
   to: string
   action: string
-  deadline: string
+  deadline?: string
 }
 
 const useStyles = makeStyles({
@@ -141,7 +141,7 @@ export function AttentionPanel({
           <ul id={`${idPrefix}-list`}>
             {(showAll ? items : items.slice(0, ATTENTION_LIMIT)).map(a => {
               const days = daysUntil(a.deadline)
-              const urgent = days <= 1
+              const urgent = days !== undefined && days <= 1
               return (
                 <li key={a.key} className={styles.item}>
                   <span aria-hidden="true" className={mergeClasses(styles.icon, urgent && styles.iconDanger)}>
@@ -149,7 +149,7 @@ export function AttentionPanel({
                   </span>
                   <div className="min-w-0">
                     <Caption1Strong as="p" className={mergeClasses(styles.when, urgent && styles.whenDanger)}>
-                      {relativeDay(days)} {MIDDOT} {formatDate(a.deadline)}
+                      {days === undefined ? 'No expiry date provided' : `${relativeDay(days)} ${MIDDOT} ${formatDate(a.deadline)}`}
                     </Caption1Strong>
                     <Body1Strong as="p" className={styles.headline}>
                       {a.headline}
@@ -224,7 +224,10 @@ function OppList({ tab }: { tab: WorkTab }) {
   const rows = tab.rows.slice(0, ROW_LIMIT)
   const dateText = (o: Opportunity) => {
     const d = tab.date.value(o)
-    return { text: formatDate(d), due: !!d && daysUntil(d) <= 7 }
+    const days = daysUntil(d)
+    const window = deadlineWindow(days)
+    const due = window === 'overdue' || window === 'upcoming'
+    return { text: formatDate(d), relative: tab.id === 'distributed' && due && days !== undefined ? relativeDay(days) : undefined, due }
   }
   if (rows.length === 0)
     return (
@@ -246,7 +249,7 @@ function OppList({ tab }: { tab: WorkTab }) {
               <Body1 as="p" className={styles.stackMeta}>
                 {customerName(o)} {MIDDOT} {formatCurrency(o.estRevenue)} {MIDDOT}{' '}
                 <span className={d.due ? styles.due : undefined}>
-                  {tab.date.header.toLowerCase()} {d.text}
+                  {tab.date.header.toLowerCase()} {d.text}{d.relative && ` (${d.relative})`}
                 </span>
               </Body1>
             </li>
@@ -286,7 +289,10 @@ function OppList({ tab }: { tab: WorkTab }) {
               </TableCell>
               <TableCell className={mergeClasses(styles.cell, styles.muted)}>{customerName(o)}</TableCell>
               <TableCell className={mergeClasses(styles.cell, styles.money)}>{formatCurrency(o.estRevenue)}</TableCell>
-              <TableCell className={mergeClasses(styles.cell, styles.date, d.due && styles.due)}>{d.text}</TableCell>
+              <TableCell className={mergeClasses(styles.cell, styles.date, d.due && styles.due)}>
+                {d.text}
+                {d.relative && <div className="whitespace-normal"><Caption1>{d.relative}</Caption1></div>}
+              </TableCell>
               <TableCell className={styles.cell}>
                 <StatusBadge status={o.status} />
               </TableCell>
