@@ -111,13 +111,13 @@ export default function Home() {
       <h1 id="welcome-heading">Hi <bdi>{profile.name.split(/\s+/)[0]}</bdi>! How can we help you?</h1>
       <SupportSearch query={inquiry} onQueryChange={setInquiry} />
       <div className="hero-actions">
-        <button type="button" className="button accent" onClick={() => openAssistant(inquiry.trim())}><Icon name="spark" />Ask assistant <Icon name="arrow" progression /></button>
-        <button type="button" className="button hero-outline" onClick={() => setIssueOpen(true)}><Icon name="plus" />Report an issue</button>
+        <button type="button" data-tour="assistant" className="button accent" onClick={() => openAssistant(inquiry.trim())}><Icon name="spark" />Ask assistant <Icon name="arrow" progression /></button>
+        <button type="button" data-tour="report" className="button hero-outline" onClick={() => setIssueOpen(true)}><Icon name="plus" />Report an issue</button>
       </div>
     </section>
     <div className="dashboard-grid">
       <section className="panel" aria-labelledby="actions-heading">
-        <div className="section-heading"><div><span className="eyebrow">{isDemo ? 'Prioritized for you' : 'Your current requests'}</span><h2 id="actions-heading">{isDemo ? 'Your next actions' : 'Open cases'}</h2></div><Link className="text-link" to="/cases">View all cases</Link></div>
+        <div className="section-heading"><div><span className="eyebrow">{isDemo ? 'Prioritized for you' : 'Your current requests'}</span><h2 id="actions-heading">{isDemo ? 'Your next actions' : 'Open cases'}</h2></div><Link className="text-link" data-tour="actions" to="/cases">View all cases</Link></div>
         {openCases.map(item => <div className="action-row" key={item.id}><span className={`action-dot${item.status === 'progress' ? ' update' : ''}`} aria-hidden="true" /><div><strong><bdi>{isDemo ? item.status === 'action' ? 'Review the requested identity evidence' : 'Review the firmware investigation update' : item.title}</bdi></strong><small><bdi>{item.number ?? item.id}</bdi> · Updated {formatDate(item.updated)}</small></div><Link className={`button${item.status === 'progress' ? ' secondary' : ''}`} to={`/cases/${item.id}`}>{item.status === 'action' ? 'Respond' : 'Review'}</Link></div>)}
         {!openCases.length && <p className="empty">No outstanding actions.</p>}
       </section>

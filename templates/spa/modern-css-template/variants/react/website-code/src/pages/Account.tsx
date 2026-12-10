@@ -21,17 +21,18 @@ function ConnectedAccount() {
   usePageTitle('Account & support')
   const { profileData, saveProfile, mutate, preferences, setPreferences } = useSupport()
   const [params] = useSearchParams()
+  const context = params.get('context') ?? ''
   const [firstName, setFirstName] = useState(profileData?.firstName ?? '')
   const [lastName, setLastName] = useState(profileData?.lastName ?? '')
   const [phone, setPhone] = useState(profileData?.phone ?? '')
-  const [message, setMessage] = useState(params.get('context') ?? '')
+  const [message, setMessage] = useState(context)
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
   const [profileStatus, setProfileStatus] = useState('')
   const [profileError, setProfileError] = useState('')
   const [contactStatus, setContactStatus] = useState('')
   const [contactError, setContactError] = useState('')
-  useEffect(() => { setMessage(params.get('context') ?? ''); setContactStatus(''); setContactError('') }, [params])
+  useEffect(() => { setMessage(context); setContactStatus(''); setContactError('') }, [context])
   async function submitProfile(event: FormEvent) {
     event.preventDefault(); setSaving(true); setProfileStatus(''); setProfileError('')
     try { await saveProfile({ firstName: firstName.trim(), lastName: lastName.trim(), phone: phone.trim() }); setProfileStatus('Your profile was saved to Dataverse.') }
@@ -82,7 +83,8 @@ function DemoAccount() {
   const [preferenceForm, setPreferenceForm] = useState(preferences)
   const [preferenceStatus, setPreferenceStatus] = useState('')
   const [params] = useSearchParams()
-  const [message, setMessage] = useState(params.get('context') ?? '')
+  const context = params.get('context') ?? ''
+  const [message, setMessage] = useState(context)
   const [name, setName] = useState(profile.name)
   const [email, setEmail] = useState(profile.email)
   const [channel, setChannel] = useState('Message')
@@ -90,7 +92,7 @@ function DemoAccount() {
   const [callback, setCallback] = useState('')
   const [contactStatus, setContactStatus] = useState('')
   const [contactError, setContactError] = useState('')
-  useEffect(() => { setMessage(params.get('context') ?? ''); clearContactFeedback() }, [params])
+  useEffect(() => { setMessage(context); clearContactFeedback() }, [context])
   function saveProfile(event: FormEvent) {
     event.preventDefault()
     if (!form.name.trim()) { setProfileStatus('Enter a name before saving.'); return }

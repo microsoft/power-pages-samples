@@ -1,10 +1,12 @@
+import type { CaseContext } from '../data'
+
 export type ProfileDto = {
   id: string; firstName: string; lastName: string; email: string; phone: string; address: string
   account: { id: string; name: string } | null
 }
 export type CaseDto = {
   id: string; number: string; title: string; description: string; state: number; status: number
-  created: string; updated: string
+  created: string; updated: string; caseType?: number; productSerialNumber?: string
 }
 export type KnowledgeDto = { id: string; number: string; title: string; description: string; content: string }
 export type CaseDocument = { id: string; name: string; type: string; size?: number }
@@ -45,7 +47,10 @@ const profileDto: Decoder<ProfileDto> = value => {
 const caseDto: Decoder<CaseDto> = value => {
   const r = record(value), state = number(r.state)
   if (![0, 1, 2].includes(state)) return invalid()
-  return { id: id(r.id), number: text(r.number), title: text(r.title), description: text(r.description), state, status: number(r.status), created: date(r.created), updated: date(r.updated) }
+  const caseType = r.caseType == null ? undefined : number(r.caseType)
+  const productSerialNumber = r.productSerialNumber == null ? undefined : text(r.productSerialNumber)
+  if ((caseType !== undefined && !Number.isInteger(caseType)) || (productSerialNumber !== undefined && productSerialNumber.length > 100)) return invalid()
+  return { id: id(r.id), number: text(r.number), title: text(r.title), description: text(r.description), state, status: number(r.status), created: date(r.created), updated: date(r.updated), caseType, productSerialNumber }
 }
 const knowledgeDto: Decoder<KnowledgeDto> = value => {
   const r = record(value)
@@ -153,13 +158,14 @@ function catalog(entity: 'products' | 'categories'): Promise<CatalogItem[]> {
     return { id: id(r[key]), name: text(r[name]) }
   })
 }
-const caseFields = 'incidentid,ticketnumber,title,description,statecode,statuscode,createdon,modifiedon,_customerid_value'
+const caseFields = 'incidentid,ticketnumber,title,description,statecode,statuscode,createdon,modifiedon,_customerid_value,casetypecode,productserialnumber'
 function webApiCase(value: unknown, contactId: string): CaseDto {
   const r = record(value)
   if (id(r._customerid_value).toLowerCase() !== id(contactId).toLowerCase()) return invalid()
   return caseDto({
     id: r.incidentid, number: r.ticketnumber, title: r.title, description: r.description ?? '',
     state: r.statecode, status: r.statuscode, created: r.createdon, updated: r.modifiedon,
+    caseType: r.casetypecode, productSerialNumber: r.productserialnumber,
   })
 }
 async function getCase(caseId: string, contactId: string): Promise<CaseDto> {
@@ -173,17 +179,24 @@ async function getCase(caseId: string, contactId: string): Promise<CaseDto> {
 function unconfirmedCase(): never {
   throw new SupportApiError('Case creation could not be confirmed. Reload your cases before submitting again.', 'CREATE_UNCONFIRMED')
 }
-async function createCase(contactId: string, description: string, impact: string, productId?: string): Promise<CaseDto> {
+async function createCase(contactId: string, description: string, impact: string, productId?: string, context: CaseContext = {}): Promise<CaseDto> {
   const details = `${description.trim()}\n\nBusiness impact: ${impact}`
   if (!description.trim() || details.length > caseDetailsLimit || !['Work is blocked', 'Service is impaired', 'I have a question'].includes(impact) ||
     /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(details)) {
     throw new SupportApiError('Check the case details. Description and business impact together must fit within 1,898 characters.', 'VALIDATION')
+  }
+  const serial = context.productSerialNumber?.trim()
+  if ((context.caseType !== undefined && ![1, 2, 3].includes(context.caseType)) ||
+    (serial !== undefined && (serial.length > 100 || /[\u0000-\u001f\u007f]/.test(serial)))) {
+    throw new SupportApiError('Check the case type and product serial number. Serial numbers can contain up to 100 characters.', 'VALIDATION')
   }
   const body = {
     title: description.trim().split(/[\r\n]/)[0].slice(0, 200), description: details,
     caseorigincode: 3, // Web
     'customerid_contact@odata.bind': `/contacts(${id(contactId)})`,
     ...(productId ? { 'productid@odata.bind': `/products(${id(productId)})` } : {}),
+    ...(context.caseType !== undefined ? { casetypecode: context.caseType } : {}),
+    ...(serial ? { productserialnumber: serial } : {}),
   }
   const verification = await token()
   let response: Response
