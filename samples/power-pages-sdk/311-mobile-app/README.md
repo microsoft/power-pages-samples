@@ -38,7 +38,8 @@ It adds the sign-in and privacy settings the app needs, and leaves out the knowl
   permissions for the organization (for example, a Global Administrator or Cloud Application
   Administrator).
 - Node.js 20 or later.
-- To run the app: Android Studio (emulator or phone). For iOS: a Mac with Xcode.
+- To run the app: Android Studio (emulator or phone). For iOS: a Mac with Xcode and
+  [CocoaPods](https://guides.cocoapods.org/using/getting-started.html).
 - The Power Pages SDK 0.1.3 preview package, unzipped. The sample doesn't include the SDK: step 5
   installs it from there (see "The SDK" below).
 
@@ -224,6 +225,24 @@ commands.
   app's bundler: `npx react-native start --reset-cache`.
 
 When the SDK is published on npm, install it from npm instead.
+
+---
+
+## Pinned package versions
+
+`app/package.json` uses `overrides` to pin patched versions of packages that the React Native tools
+use:
+
+- `fast-xml-parser` 5.12.1, used by the React Native CLI, for
+  [GHSA-7cfw-w2rf-f3jc](https://github.com/advisories/GHSA-7cfw-w2rf-f3jc) and
+  [GHSA-474x-hrwr-fgx4](https://github.com/advisories/GHSA-474x-hrwr-fgx4).
+- `glob` 14.0.7, used by React Native's code generator and `rimraf`, for
+  [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g).
+- `minimatch` 11.0.10, used by TypeScript ESLint, for
+  [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
+  [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
+
+Remove each one when the packages that use it require a patched version themselves.
 
 ---
 
