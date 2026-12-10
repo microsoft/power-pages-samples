@@ -8,7 +8,10 @@ export function AccountStatusDialog({ accountName, onConfirm, onClose }: { accou
       message={
         <>
           <p className="m-0">
-            <strong>{accountName}</strong> will be hidden from new opportunities. Its contacts and existing opportunities are kept.
+            <strong>
+              <bdi>{accountName}</bdi>
+            </strong>{' '}
+            will be hidden from new opportunities. Its contacts and existing opportunities are kept.
           </p>
           <p className="mt-2 mb-0">You can reactivate it any time.</p>
         </>

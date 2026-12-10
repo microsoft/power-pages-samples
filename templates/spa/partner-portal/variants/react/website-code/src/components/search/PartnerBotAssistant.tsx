@@ -4,7 +4,7 @@ import { ArrowLeft20Regular, ArrowMaximize20Regular, ArrowMinimize20Regular, Cha
 import { useBottomObstruction } from '../../hooks/useBottomObstruction'
 import type { ChatTurn } from '../../hooks/useAssistantReply'
 import type { ChatMode } from './AssistantChat'
-import { AssistantIcon, AssistantMark } from './AssistantIcon'
+import { AssistantMark } from './AssistantIcon'
 
 const name = 'Partner assistant'
 
@@ -68,17 +68,6 @@ const useStyles = makeStyles({
   title: { flex: 1, minWidth: 0 },
   frame: { flex: 1, minHeight: 0, width: '100%', border: 'none', backgroundColor: tokens.colorNeutralBackground1 },
   footer: { padding: tokens.spacingHorizontalM, borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` },
-  fab: {
-    position: 'fixed',
-    insetInlineEnd: '24px',
-    insetBlockEnd: 'calc(24px + var(--fab-inset, 0px))',
-    zIndex: 1000,
-    width: '56px',
-    height: '56px',
-    borderRadius: tokens.borderRadiusCircular,
-    boxShadow: tokens.shadow16,
-    '@media (max-width: 639px)': { insetInlineEnd: '16px', insetBlockEnd: 'calc(16px + var(--fab-inset, 0px))' },
-  },
 })
 
 export function PartnerBotAssistant({
@@ -87,17 +76,20 @@ export function PartnerBotAssistant({
   turns,
   setTurns,
   onBack,
+  onRestoreFocus,
+  onRecordsBack,
 }: {
   mode: ChatMode
   onModeChange: (mode: ChatMode) => void
   turns: ChatTurn[]
   setTurns: (update: (turns: ChatTurn[]) => ChatTurn[]) => void
   onBack: () => void
+  onRestoreFocus: () => void
+  onRecordsBack?: () => void
 }) {
   const s = useStyles()
   const dialog = useRef<HTMLDialogElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
-  const launcher = useRef<HTMLButtonElement>(null)
   const isModal = useRef(false)
   const previousMode = useRef(mode)
   const sent = useRef(new Set<number>())
@@ -127,9 +119,9 @@ export function PartnerBotAssistant({
     }
     isModal.current = modal
     if (show && ready) frame.current?.focus()
-    else if (mode === 'closed' && previousMode.current !== 'closed') launcher.current?.focus()
+    else if (mode === 'closed' && previousMode.current !== 'closed') onRestoreFocus()
     previousMode.current = mode
-  }, [mode, modalOpen, ready])
+  }, [mode, modalOpen, ready, onRestoreFocus])
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -185,10 +177,17 @@ export function PartnerBotAssistant({
         }}
       >
         <header className={s.top}>
-          {mode === 'full' && !fromPanel && (
-            <Tooltip content="Back to search" relationship="label">
-              <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={onBack} />
+          {onRecordsBack ? (
+            <Tooltip content="Back to record assistant" relationship="label">
+              <Button appearance="subtle" icon={<ArrowLeft20Regular className="bidi-progress-icon" />} onClick={onRecordsBack} />
             </Tooltip>
+          ) : (
+            mode === 'full' &&
+            !fromPanel && (
+              <Tooltip content="Back to search" relationship="label">
+                <Button appearance="subtle" icon={<ArrowLeft20Regular className="bidi-progress-icon" />} onClick={onBack} />
+              </Tooltip>
+            )
           )}
           <AssistantMark size={28} />
           <Text as="h2" id="partner-bot-title" weight="semibold" className={s.title}>
@@ -218,21 +217,6 @@ export function PartnerBotAssistant({
           <Caption1 as="p">AI-generated answers can be wrong. Check important details and do not share passwords or sensitive information.</Caption1>
         </footer>
       </dialog>
-      {mode === 'closed' && !modalOpen && (
-        <Tooltip content={name} relationship="label">
-          <Button
-            ref={launcher}
-            appearance="primary"
-            className={s.fab}
-            style={insetStyle}
-            icon={<AssistantIcon size={24} />}
-            aria-label={`Open ${name}`}
-            aria-haspopup="dialog"
-            data-assistant-fab=""
-            onClick={() => onModeChange('panel')}
-          />
-        </Tooltip>
-      )}
     </Portal>
   )
 }

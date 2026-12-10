@@ -1,7 +1,7 @@
 import { Button as FluentButton, Link as FluentLink, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner } from '@fluentui/react-components'
 import { Add20Regular, CheckmarkCircle20Regular, MoreHorizontal20Regular, Prohibited20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
-import { AppLink, ButtonLink, PageHeader, StatusBadge } from '../../components/ui'
+import { AppLink, ButtonLink, MachineValue, PageHeader, StatusBadge } from '../../components/ui'
 import { DataTable, type Column } from '../../components/DataTable'
 import { createdOnColumn } from '../../components/createdOnColumn'
 import { useApp } from '../../store/AppStore'
@@ -54,7 +54,14 @@ export default function CustomerAccounts() {
       key: 'email',
       header: 'Email',
       sortValue: a => a.email ?? '',
-      render: a => (a.email ? <FluentLink href={`mailto:${a.email}`}>{a.email}</FluentLink> : '—'),
+      render: a =>
+        a.email ? (
+          <FluentLink href={`mailto:${a.email}`}>
+            <MachineValue>{a.email}</MachineValue>
+          </FluentLink>
+        ) : (
+          '—'
+        ),
     },
     { key: 'phone', header: 'Phone', sortValue: a => a.phone ?? '', render: a => a.phone || '—', className: 'whitespace-nowrap' },
     { key: 'address', header: 'Address', sortValue: a => formatAddress(a.address), render: a => formatAddress(a.address) || '—' },

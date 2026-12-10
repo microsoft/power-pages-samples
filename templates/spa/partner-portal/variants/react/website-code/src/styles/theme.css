@@ -7,33 +7,33 @@
   --font-display: 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
   --font-mono: Consolas, 'Courier New', Courier, monospace;
 
-  --color-navy: #142D40;
-  --color-navy-light: #1C3A52;
-  --color-teal: #006C70;
-  --color-teal-dark: #005E62;
-  --color-aqua: #8BD3D4;
-  --color-teal-dim: #E6F5F5;
-  --color-ground: #F4F7F9;
-  --color-line: #DFE7EC;
-  --color-line-soft: #EAF0F3;
+  --color-navy: #142d40;
+  --color-navy-light: #1c3a52;
+  --color-teal: #006c70;
+  --color-teal-dark: #005e62;
+  --color-aqua: #8bd3d4;
+  --color-teal-dim: #e6f5f5;
+  --color-ground: #f4f7f9;
+  --color-line: #dfe7ec;
+  --color-line-soft: #eaf0f3;
   --color-muted: #526575;
-  --color-subtle: #5D6F7E;
-  --color-fg: #243B4D;
+  --color-subtle: #5d6f7e;
+  --color-fg: #243b4d;
 }
 
 :root {
-  --color-primary: #006C70;
-  --color-secondary: #142D40;
-  --color-bg: #F4F7F9;
-  --color-surface: #FFFFFF;
-  --color-text: #243B4D;
+  --color-primary: #006c70;
+  --color-secondary: #142d40;
+  --color-bg: #f4f7f9;
+  --color-surface: #ffffff;
+  --color-text: #243b4d;
   --color-text-muted: #526575;
 }
 
 /* Headings are deep navy. Re-pointing the token (rather than setting color) keeps headings that choose
    their own colour, e.g. white titles on the navy hero, unchanged. */
 .fui-FluentProvider :is(h1, h2, h3, h4) {
-  --colorNeutralForeground1: #142D40;
+  --colorNeutralForeground1: #142d40;
 }
 
 html {
@@ -42,7 +42,9 @@ html {
   scroll-padding-top: 88px;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   min-height: 100%;
 }
 
@@ -54,45 +56,79 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, .font-display {
+h1,
+h2,
+h3,
+.font-display {
   font-family: var(--font-display);
 }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #C8D3DB; }
-::-webkit-scrollbar-thumb:hover { background: #9DAEBA; }
+svg.bidi-progress-icon:dir(rtl) {
+  transform: scaleX(-1);
+}
 
-
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #c8d3db;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9daeba;
+}
 
 /* Focus indicators come from Fluent UI v9 components (tokens + createFocusOutlineStyle).
    Plain links rendered outside Fluent keep a visible ring. */
 a:focus-visible:not([class*='fui-']),
 button:focus-visible:not([class*='fui-']),
 [tabindex]:focus-visible:not([class*='fui-']) {
-  outline: 2px solid #006C70;
+  outline: 2px solid #006c70;
   outline-offset: 2px;
 }
 
-tbody tr { background-color: white; }
+tbody tr {
+  background-color: white;
+}
 
 .partner-guide-launch {
-  display: inline-flex; align-items: center; gap: .45rem; min-height: 36px;
-  color: var(--color-teal-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  color: var(--color-teal-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .partner-guide {
-  padding: clamp(16px, 2vw, 24px); margin-bottom: 20px; border: 1px solid var(--color-line);
-  border-radius: 6px; background: linear-gradient(115deg, var(--color-teal-dim), var(--color-surface) 62%);
+  padding: clamp(16px, 2vw, 24px);
+  margin-bottom: 20px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: linear-gradient(115deg, var(--color-teal-dim), var(--color-surface) 62%);
 }
-.fui-FluentProvider [data-tour-highlight] { outline: 2px solid var(--color-teal); outline-offset: 3px; }
+.fui-FluentProvider [data-tour-highlight] {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 3px;
+}
 
 /* Loading skeletons appear only after 150ms, so fast loads go straight to content without a skeleton flash.
    Page navigation motion (M3 fade through, and the skeleton → content handoff) runs in App.tsx's RouteContent. */
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
-.skeleton-enter { animation: fadeIn 200ms cubic-bezier(0.2, 0, 0, 1) 150ms both; }
+.skeleton-enter {
+  animation: fadeIn 200ms cubic-bezier(0.2, 0, 0, 1) 150ms both;
+}
 
 .hero-node-pulse {
   transform-box: fill-box;
@@ -102,12 +138,22 @@ tbody tr { background-color: white; }
 }
 
 .sr-only-focusable:not(:focus) {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .skeleton-enter, .hero-node-pulse { animation: none; }
+  html {
+    scroll-behavior: auto;
+  }
+  .skeleton-enter,
+  .hero-node-pulse {
+    animation: none;
+  }
 }
 
 /* Include direct Fluent controls, not just the app's Button wrapper. Keep desktop tables compact. */
@@ -123,6 +169,10 @@ tbody tr { background-color: white; }
     min-height: 48px;
     font-size: 16px;
   }
-  .fui-FluentProvider .fui-Textarea__textarea { font-size: 16px; }
-  .fui-FluentProvider :is(.fui-Checkbox__input, .fui-Radio__input) { min-height: 48px; }
+  .fui-FluentProvider .fui-Textarea__textarea {
+    font-size: 16px;
+  }
+  .fui-FluentProvider :is(.fui-Checkbox__input, .fui-Radio__input) {
+    min-height: 48px;
+  }
 }

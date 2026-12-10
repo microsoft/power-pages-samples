@@ -1,0 +1,14 @@
+adx_entitypermission_webrole:
+- a83de8fe-a694-496e-a654-e49c34e2ebf6
+append: false
+appendto: false
+create: false
+delete: false
+entitylogicalname: activityparty
+entityname: Partner Admin Access to Partner Contacts Portal Comment Senders
+id: d030a1c5-91d4-4488-8452-77ed9e31fb81
+parententitypermission: b35b40fb-abd7-410f-b17b-c3e3f9e808bc
+parentrelationship: adx_portalcomment_activity_parties
+read: true
+scope: 756150003
+write: false

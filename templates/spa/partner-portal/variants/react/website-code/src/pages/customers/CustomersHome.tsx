@@ -28,7 +28,7 @@ import { Container } from '../../components/Layout'
 import { AppLink, ButtonLink, PageHeader, StatusBadge, useMediaQuery } from '../../components/ui'
 import { useApp } from '../../store/AppStore'
 import { can, customerAccounts, customerContacts, distributedOpportunities, managedOpportunities } from '../../lib/access'
-import { daysUntil, formatCompactCurrency, formatCurrency, formatDate, fullName } from '../../lib/format'
+import { daysUntil, formatCompactCurrency, formatCurrency, formatDate, formatNumber, fullName } from '../../lib/format'
 import { PageSkeleton } from '../../components/skeletons'
 import { useLiveLoad } from '../../services/useLiveLoad'
 import { loadCustomerLists } from '../../services/customers'
@@ -44,7 +44,7 @@ const MIDDOT = '\u00B7'
 const EM_DASH = '\u2014'
 const ATTENTION_LIMIT = 4
 const ROW_LIMIT = 5
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`
 
 const useStyles = makeStyles({
   leadStrong: { color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
@@ -96,7 +96,11 @@ const useStyles = makeStyles({
   },
   footerLink: { display: 'inline-flex', alignItems: 'center', minHeight: '32px' },
   empty: { display: 'block', margin: 0, ...shorthands.padding(tokens.spacingVerticalXL, tokens.spacingHorizontalXL), color: tokens.colorNeutralForeground2 },
-  tabs: { ...shorthands.padding(0, tokens.spacingHorizontalS), borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`, overflowX: 'auto' },
+  tabs: {
+    ...shorthands.padding(0, tokens.spacingHorizontalS),
+    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    overflowX: 'auto',
+  },
   tabCount: { marginInlineStart: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground3, fontWeight: tokens.fontWeightSemibold },
   tabPanel: { flex: 1, minWidth: 0 },
   cell: {
@@ -104,7 +108,11 @@ const useStyles = makeStyles({
     ':first-child': { paddingInlineStart: tokens.spacingHorizontalXL },
     ':last-child': { paddingInlineEnd: tokens.spacingHorizontalXL },
   },
-  head: { whiteSpace: 'nowrap', ':first-child': { paddingInlineStart: tokens.spacingHorizontalXL }, ':last-child': { paddingInlineEnd: tokens.spacingHorizontalXL } },
+  head: {
+    whiteSpace: 'nowrap',
+    ':first-child': { paddingInlineStart: tokens.spacingHorizontalXL },
+    ':last-child': { paddingInlineEnd: tokens.spacingHorizontalXL },
+  },
   muted: { color: tokens.colorNeutralForeground2 },
   numeric: { textAlign: 'end', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
   numericHead: { textAlign: 'end', '& .fui-TableHeaderCell__button': { justifyContent: 'flex-end' } },
@@ -164,7 +172,10 @@ const useStyles = makeStyles({
 
 /** Customer lists plus the partner's opportunity rows (pipeline per account); pipeline is optional. */
 async function loadCustomersOverview(partnerId: string | undefined, sellerId: string | undefined, signal?: AbortSignal): Promise<{ patch: CachePatch }> {
-  const [lists, rows] = await Promise.all([loadCustomerLists(partnerId, signal), loadOpportunityRows(sellerId, signal).catch(() => ({ patch: {} as CachePatch }))])
+  const [lists, rows] = await Promise.all([
+    loadCustomerLists(partnerId, signal),
+    loadOpportunityRows(sellerId, signal).catch(() => ({ patch: {} as CachePatch })),
+  ])
   const opps = rows.patch
   return {
     patch: {
@@ -204,7 +215,9 @@ export default function CustomersHome() {
   const { db, session, sessionReady } = useApp()
   const styles = useStyles()
   const sellerId = session.role === 'partner-seller' ? session.contact?.id : undefined
-  const load = useLiveLoad(sessionReady ? `customers:overview:${session.partnerId ?? ''}` : null, signal => loadCustomersOverview(session.partnerId, sellerId, signal))
+  const load = useLiveLoad(sessionReady ? `customers:overview:${session.partnerId ?? ''}` : null, signal =>
+    loadCustomersOverview(session.partnerId, sellerId, signal),
+  )
   const accounts = customerAccounts(db, session)
   const contacts = customerContacts(db, session)
   const canEditAccount = can(session.role, 'customer-account:edit')
@@ -258,15 +271,20 @@ export default function CustomersHome() {
   ]
 
   const figures: GlanceFigure[] = [
-    { label: 'Customer accounts', value: String(accounts.length), hint: `${activeAccounts.length} active ${MIDDOT} ${accounts.length - activeAccounts.length} inactive`, to: ACCOUNTS_URL },
-    { label: 'Customer contacts', value: String(contacts.length), hint: `Across ${plural(contactAccounts, 'account', 'accounts')}`, to: CONTACTS_URL },
+    {
+      label: 'Customer accounts',
+      value: formatNumber(accounts.length),
+      hint: `${formatNumber(activeAccounts.length)} active ${MIDDOT} ${formatNumber(accounts.length - activeAccounts.length)} inactive`,
+      to: ACCOUNTS_URL,
+    },
+    { label: 'Customer contacts', value: formatNumber(contacts.length), hint: `Across ${plural(contactAccounts, 'account', 'accounts')}`, to: CONTACTS_URL },
     {
       label: 'Accounts with open pipeline',
-      value: String(pipelineAccounts.length),
+      value: formatNumber(pipelineAccounts.length),
       hint: `${formatCompactCurrency(sumRevenue(openOpps.filter(o => accounts.some(a => a.id === o.customerId))))} in open opportunities`,
       to: ACCOUNTS_URL,
     },
-    { label: 'Added in the last 30 days', value: String(newRecords), hint: 'New accounts and contacts', to: ACCOUNTS_URL },
+    { label: 'Added in the last 30 days', value: formatNumber(newRecords), hint: 'New accounts and contacts', to: ACCOUNTS_URL },
   ]
 
   const byNewest = <T extends { createdOn: string }>(xs: T[]) => [...xs].sort((a, b) => b.createdOn.localeCompare(a.createdOn))
@@ -274,7 +292,12 @@ export default function CustomersHome() {
     {
       id: 'pipeline',
       label: 'Top accounts by pipeline',
-      columns: [{ header: 'Account' }, { header: 'Primary contact' }, { header: 'Open opportunities', numeric: true }, { header: 'Open pipeline', numeric: true }],
+      columns: [
+        { header: 'Account' },
+        { header: 'Primary contact' },
+        { header: 'Open opportunities', numeric: true },
+        { header: 'Open pipeline', numeric: true },
+      ],
       rows: [...pipelineAccounts]
         .sort((a, b) => pipelineOf(b) - pipelineOf(a) || a.name.localeCompare(b.name))
         .map(a => ({
@@ -282,7 +305,7 @@ export default function CustomersHome() {
           cells: [
             <AppLink to={editAccountUrl(a.id)}>{a.name}</AppLink>,
             contactById(a.primaryContactId) ? fullName(contactById(a.primaryContactId)) : EM_DASH,
-            String(openByAccount.get(a.id)!.length),
+            formatNumber(openByAccount.get(a.id)!.length),
             formatCurrency(pipelineOf(a)),
           ],
         })),
@@ -318,13 +341,21 @@ export default function CustomersHome() {
     },
   ]
 
-  const areas: { key: string; title: string; icon: ReactElement; description: string; count: string; to: string; create: { to: string; label: string } | null }[] = [
+  const areas: {
+    key: string
+    title: string
+    icon: ReactElement
+    description: string
+    count: string
+    to: string
+    create: { to: string; label: string } | null
+  }[] = [
     {
       key: 'accounts',
       title: 'Customer accounts',
       icon: <Building20Regular />,
       description: 'Organizations your partner company manages, with primary contact, address and related contacts.',
-      count: `${plural(accounts.length, 'account', 'accounts')} ${MIDDOT} ${activeAccounts.length} active`,
+      count: `${plural(accounts.length, 'account', 'accounts')} ${MIDDOT} ${formatNumber(activeAccounts.length)} active`,
       to: ACCOUNTS_URL,
       create: can(session.role, 'customer-account:create') ? { to: CREATE_ACCOUNT_URL, label: 'Create account' } : null,
     },
@@ -350,8 +381,9 @@ export default function CustomersHome() {
         breadcrumbs={[{ label: 'Customers' }]}
         description={
           <>
-            {partnerName ?? 'Your organization'} manages <span className={styles.leadStrong}>{plural(accounts.length, 'customer account', 'customer accounts')}</span> (
-            {activeAccounts.length} active) and <span className={styles.leadStrong}>{plural(contacts.length, 'contact', 'contacts')}</span>
+            <bdi>{partnerName ?? 'Your organization'}</bdi> manages{' '}
+            <span className={styles.leadStrong}>{plural(accounts.length, 'customer account', 'customer accounts')}</span> ({formatNumber(activeAccounts.length)}{' '}
+            active) and <span className={styles.leadStrong}>{plural(contacts.length, 'contact', 'contacts')}</span>
             {pipelineAccounts.length > 0 && (
               <>
                 , with open pipeline at <span className={styles.leadStrong}>{plural(pipelineAccounts.length, 'account', 'accounts')}</span>
@@ -410,7 +442,7 @@ export default function CustomersHome() {
                       {c.count}
                     </Body1Strong>
                   </div>
-                  <ChevronRight20Regular className={styles.chevron} aria-hidden="true" />
+                  <ChevronRight20Regular className={mergeClasses(styles.chevron, 'bidi-progress-icon')} aria-hidden="true" />
                 </div>
                 {c.create && (
                   <CardFooter className={styles.areaFooter}>
@@ -436,7 +468,7 @@ function IssuePanel({ issues }: { issues: Issue[] }) {
     <section aria-labelledby="customer-attention-heading" className="min-w-0">
       <Card className={styles.panel}>
         <Subtitle2 as="h2" id="customer-attention-heading" className={styles.panelHeader}>
-          Needs your attention <span className={styles.count}>({issues.length})</span>
+          Needs your attention <span className={styles.count}>({formatNumber(issues.length)})</span>
         </Subtitle2>
         {issues.length === 0 ? (
           <Body1 as="p" className={styles.empty}>
@@ -467,7 +499,7 @@ function IssuePanel({ issues }: { issues: Issue[] }) {
         {issues.length > ATTENTION_LIMIT && (
           <div className={styles.footer}>
             <Button appearance="transparent" aria-controls="customer-attention-list" aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
-              {showAll ? 'Show fewer' : `Show all ${issues.length}`}
+              {showAll ? 'Show fewer' : `Show all ${formatNumber(issues.length)}`}
             </Button>
           </div>
         )}
@@ -489,7 +521,7 @@ function ListTabs({ tabs }: { tabs: ListTab[] }) {
           {tabs.map(t => (
             <Tab key={t.id} id={`customer-tab-${t.id}`} value={t.id}>
               {t.label}
-              <span className={styles.tabCount}>({t.rows.length})</span>
+              <span className={styles.tabCount}>({formatNumber(t.rows.length)})</span>
             </Tab>
           ))}
         </TabList>
@@ -531,7 +563,10 @@ function ListTabs({ tabs }: { tabs: ListTab[] }) {
                 {rows.map(r => (
                   <TableRow key={r.key}>
                     {r.cells.map((cell, i) => (
-                      <TableCell key={i} className={mergeClasses(styles.cell, i > 0 && !tab.columns[i].numeric && styles.muted, tab.columns[i].numeric && styles.numeric)}>
+                      <TableCell
+                        key={i}
+                        className={mergeClasses(styles.cell, i > 0 && !tab.columns[i].numeric && styles.muted, tab.columns[i].numeric && styles.numeric)}
+                      >
                         {cell}
                       </TableCell>
                     ))}

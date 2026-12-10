@@ -17,6 +17,20 @@ export const CURRENCY = {
 
 const currencyCents = new Intl.NumberFormat(CURRENCY.locale, { style: 'currency', currency: CURRENCY.code, minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const currencyWhole = new Intl.NumberFormat(CURRENCY.locale, { style: 'currency', currency: CURRENCY.code, minimumFractionDigits: 0, maximumFractionDigits: 0 })
+const currencyCompact = new Intl.NumberFormat(CURRENCY.locale, {
+  style: 'currency',
+  currency: CURRENCY.code,
+  notation: 'compact',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+})
+const decimal = new Intl.NumberFormat(CURRENCY.locale)
+const percent = new Intl.NumberFormat(CURRENCY.locale, { style: 'percent', maximumFractionDigits: 0 })
+const relativeTime = new Intl.RelativeTimeFormat(CURRENCY.locale, { numeric: 'auto' })
+
+export const formatNumber = (value: number) => decimal.format(value)
+export const formatPercent = (ratio: number) => percent.format(ratio)
+export const formatRelativeDay = (days: number) => relativeTime.format(days, 'day')
 
 /**
  * Currency displays in whole dollars ("$48,000") by default; pass `{ cents: true }` for prices and
@@ -29,12 +43,7 @@ export function formatCurrency(value?: number | null, options?: { cents?: boolea
 
 /** Compact currency for chart axes and KPIs: "$437.5K", "$1.2M", "$950". */
 export function formatCompactCurrency(value: number): string {
-  const abs = Math.abs(value)
-  const sign = value < 0 ? '-' : ''
-  const trim = (n: number) => String(Math.round(n * 10) / 10)
-  if (abs >= 1_000_000) return `${sign}${CURRENCY.symbol}${trim(abs / 1_000_000)}M`
-  if (abs >= 1000) return `${sign}${CURRENCY.symbol}${trim(abs / 1000)}K`
-  return `${sign}${CURRENCY.symbol}${Math.round(abs)}`
+  return (Math.abs(value) >= 1000 ? currencyCompact : currencyWhole).format(value)
 }
 
 function parseIsoDate(value: string): Date | null {

@@ -394,13 +394,14 @@ test('workspace reads products and comments with FetchXML and keeps the client r
   assert.equal(result.products[0].quantity, 3)
   assert.equal(result.comments[0].description, 'Note')
   const commentsXml = decodeURIComponent(calls.find(call => call.set === 'adx_portalcomments').query)
-  assert.match(commentsXml, /name="activityparty" from="activityid" to="activityid" link-type="outer"/)
-  assert.match(commentsXml, /participationtypemask" operator="eq" value="1"/)
-  assert.match(commentsXml, /name="contact" from="contactid" to="partyid" link-type="outer"/)
-  assert.match(commentsXml, /name="fullname" alias="portal_author_name"/)
+  assert.doesNotMatch(commentsXml, /link-entity/)
+  const sendersXml = decodeURIComponent(calls.find(call => call.set === 'activityparties').query)
+  assert.match(sendersXml, /participationtypemask" operator="eq" value="1"/)
+  assert.match(sendersXml, new RegExp(`<value>${ID.record}</value>`))
+  assert.doesNotMatch(sendersXml, /link-entity/)
 })
 
-test('partner team: contact notes use the same outer sender projection, retaining notes without a sender', () => {
+test('partner team: separate scoped sender reads retain notes without a sender', () => {
   const { result, calls } = runEndpoint('partner-team', {
     query: { contactId: ID.other },
     rows: { contacts: [{ contactid: ID.other }], adx_portalcomments: [{ activityid: ID.record, description: 'Legacy note' }] },
@@ -408,10 +409,49 @@ test('partner team: contact notes use the same outer sender projection, retainin
   assert.equal(result.status, 'success', JSON.stringify(result))
   assert.equal(result.comments[0].description, 'Legacy note')
   const xml = decodeURIComponent(calls.find(call => call.set === 'adx_portalcomments').query)
-  assert.match(xml, /name="activityparty" from="activityid" to="activityid" link-type="outer"/)
-  assert.match(xml, /participationtypemask" operator="eq" value="1"/)
-  assert.match(xml, /name="fullname" alias="portal_author_name"/)
+  assert.doesNotMatch(xml, /link-entity/)
+  const sendersXml = decodeURIComponent(calls.find(call => call.set === 'activityparties').query)
+  assert.match(sendersXml, /participationtypemask" operator="eq" value="1"/)
+  assert.equal(result.comments[0].portal_author_name, undefined)
 })
+
+for (const name of ['opportunity-workspace', 'partner-team']) {
+  const options = { query: name === 'partner-team' ? { contactId: ID.other } : { id: ID.record } }
+  const rows = { contacts: [{ contactid: ID.other }], adx_portalcomments: [{ activityid: ID.record, description: 'Note' }] }
+  test(`${name}: enriches scoped comment authors and deduplicates sender names`, () => {
+    const { result } = runEndpoint(name, {
+      ...options,
+      rows: {
+        ...rows,
+        activityparties: [
+          { activitypartyid: ID.me, _activityid_value: ID.record, participationtypemask: 1, '_partyid_value@OData.Community.Display.V1.FormattedValue': 'Avery Chen' },
+          { activitypartyid: ID.partner, _activityid_value: ID.record, participationtypemask: 1, unresolvedpartyname: ' Avery Chen ' },
+          { activitypartyid: ID.customer, _activityid_value: ID.record.toUpperCase(), participationtypemask: 1, unresolvedpartyname: 'Jordan Lee' },
+        ],
+      },
+    })
+    assert.equal(result.status, 'success', JSON.stringify(result))
+    assert.equal(result.comments[0].portal_author_name, 'Avery Chen, Jordan Lee')
+  })
+  test(`${name}: rejects unrelated or non-sender activity-party rows`, () => {
+    for (const party of [
+      { _activityid_value: ID.other, participationtypemask: 1 },
+      { _activityid_value: ID.record, participationtypemask: 2 },
+      { _activityid_value: 'invalid', participationtypemask: 1 },
+    ]) {
+      const { result } = runEndpoint(name, { ...options, rows: { ...rows, activityparties: [{ activitypartyid: ID.me, ...party, unresolvedpartyname: 'Invalid sender' }] } })
+      assert.equal(result.status, 'error', JSON.stringify(result))
+    }
+  })
+  test(`${name}: batches sender reads by at most 100 comment IDs`, () => {
+    const comments = Array.from({ length: 101 }, (_, i) => ({ activityid: `10000000-0000-4000-8000-${String(i).padStart(12, '0')}` }))
+    const { result, calls } = runEndpoint(name, { ...options, rows: { ...rows, adx_portalcomments: comments } })
+    assert.equal(result.status, 'success', JSON.stringify(result))
+    assert.equal(result.comments.length, 101)
+    const queries = calls.filter(call => call.set === 'activityparties').map(call => decodeURIComponent(call.query))
+    assert.deepEqual(queries.map(xml => [...xml.matchAll(/<value>/g)].length), [100, 1])
+  })
+}
 
 test('workspace FetchXML reads page until Dataverse reports no more records, within bounds', () => {
   const page = query => Number(/page="(\d+)"/.exec(decodeURIComponent(query))[1])

@@ -12,7 +12,7 @@
  * Usage: node scripts/postbuild.js
  */
 
-import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync, existsSync, copyFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -33,6 +33,12 @@ const compiledDir = join(ROOT, config.compiledPath ?? 'dist')
 if (!existsSync(compiledDir)) {
   console.error(`postbuild: compiled output not found at ${compiledDir}`)
   process.exit(1)
+}
+
+// Native citations need a real page, whose entry assets must stay in sync with every build.
+const citationPage = join(ROOT, '.powerpages-site', 'web-pages', 'opportunity-record', 'content-pages', 'en-US', 'Opportunity-Record.webpage')
+if (existsSync(`${citationPage}.yml`)) {
+  copyFileSync(join(compiledDir, 'partner-opportunity-link.html'), `${citationPage}.copy.html`)
 }
 
 const files = walk(compiledDir)

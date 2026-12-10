@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 
 const environmentId = '11111111-1111-4111-8111-111111111111'
 const base = 'https://111111111111411181111111111111.11.environment.api.powerplatform.com'
+
+test('the source and production Web Chat assets match the client integrity pin byte-for-byte', () => {
+  const client = readFileSync(new URL('../src/botChat.ts', import.meta.url), 'utf8')
+  const integrity = /const sdkIntegrity = '([^']+)'/.exec(client)?.[1]
+  assert.ok(integrity, 'Web Chat must retain an explicit integrity pin')
+  for (const relative of ['../public/webchat-4.18.0.js', '../dist/webchat-4.18.0.js']) {
+    const bytes = readFileSync(new URL(relative, import.meta.url))
+    assert.equal(`sha384-${createHash('sha384').update(bytes).digest('base64')}`, integrity, `${relative} fails browser integrity verification`)
+  }
+})
 
 function harness(options = {}) {
   const calls = []

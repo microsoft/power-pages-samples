@@ -1,32 +1,12 @@
 import { Body1, Subtitle2, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Form20Regular, Person20Regular, PersonAdd20Regular } from '@fluentui/react-icons'
-import { APPLICATION_REVIEW_TIME } from '../../lib/program'
+import { APPLICATION_STATES as NEXT, APPLICATION_STEPS as STEPS } from '../../lib/program'
 import { Container } from '../../components/Layout'
 import { Alert, AppLink, ButtonLink, PageHeader, Panel, StatusBadge } from '../../components/ui'
 import { useApp } from '../../store/AppStore'
 import { isPartnerOrgRole, ROLE_LABELS } from '../../lib/access'
 import { formatDate } from '../../lib/format'
 import { PROGRAM_CRUMB, SectionTitle } from './ProgramHero'
-
-const STEPS: { title: string; desc: string }[] = [
-  {
-    title: 'Sign in or create an account',
-    desc: 'Sign in with Microsoft Entra ID or a local account, or create a new portal account. New accounts start as a Non-Partner Portal User.',
-  },
-  {
-    title: 'Complete “Register to be a partner”',
-    desc: 'Open Register to be a partner from your profile menu. Tell us your organization name, website, number of employees, competencies, target market, technologies and geographies.',
-  },
-]
-
-const NEXT: { title: string; desc: string }[] = [
-  { title: 'Submitted', desc: 'Your application is recorded with the date you sent it. You can review it from your profile at any time.' },
-  { title: 'Under review', desc: `Example review time: ${APPLICATION_REVIEW_TIME}. In this prototype, review progress is simulated on your application page; no emails are sent.` },
-  {
-    title: 'Approved or rejected',
-    desc: 'If approved, your organization becomes a partner account and you get the Partner Admin role, so you can invite colleagues. If rejected, you stay a Non-Partner Portal User and can see the decision on your application in your profile.',
-  },
-]
 
 const useStyles = makeStyles({
   steps: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXL, margin: 0, padding: 0, listStyleType: 'none' },
@@ -44,7 +24,15 @@ const useStyles = makeStyles({
     fontWeight: tokens.fontWeightSemibold,
   },
   stepTitle: { display: 'block', margin: 0, paddingTop: '4px', color: tokens.colorNeutralForeground1 },
-  stepDesc: { display: 'block', margin: 0, marginTop: tokens.spacingVerticalXS, maxWidth: '65ch', fontSize: tokens.fontSizeBase400, lineHeight: tokens.lineHeightBase400, color: tokens.colorNeutralForeground1 },
+  stepDesc: {
+    display: 'block',
+    margin: 0,
+    marginTop: tokens.spacingVerticalXS,
+    maxWidth: '65ch',
+    fontSize: tokens.fontSizeBase400,
+    lineHeight: tokens.lineHeightBase400,
+    color: tokens.colorNeutralForeground1,
+  },
   timeline: { margin: 0, padding: 0, listStyleType: 'none' },
   state: {
     position: 'relative',
@@ -53,7 +41,7 @@ const useStyles = makeStyles({
     '::before': {
       content: '""',
       position: 'absolute',
-      left: '5px',
+      insetInlineStart: '5px',
       top: '6px',
       width: '10px',
       height: '10px',
@@ -63,7 +51,7 @@ const useStyles = makeStyles({
     ':not(:last-child)::after': {
       content: '""',
       position: 'absolute',
-      left: '9px',
+      insetInlineStart: '9px',
       top: '20px',
       bottom: '0',
       width: tokens.strokeWidthThick,
@@ -72,7 +60,14 @@ const useStyles = makeStyles({
   },
   stateTitle: { display: 'block', margin: 0, color: tokens.colorNeutralForeground1 },
   muted: { display: 'block', margin: 0, color: tokens.colorNeutralForeground2 },
-  list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, listStyleType: 'disc', paddingInlineStart: tokens.spacingHorizontalXL, margin: 0 },
+  list: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalS,
+    listStyleType: 'disc',
+    paddingInlineStart: tokens.spacingHorizontalXL,
+    margin: 0,
+  },
 })
 
 function ApplyCta() {

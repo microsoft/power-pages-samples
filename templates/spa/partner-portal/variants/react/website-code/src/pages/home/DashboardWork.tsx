@@ -23,8 +23,8 @@ import {
 import { ErrorCircle16Regular, Warning16Regular } from '@fluentui/react-icons'
 import type { Opportunity } from '../../data/types'
 import { useApp } from '../../store/AppStore'
-import { daysUntil, deadlineWindow, formatCurrency, formatDate } from '../../lib/format'
-import { AppLink, StatusBadge, useMediaQuery } from '../../components/ui'
+import { daysUntil, deadlineWindow, formatCurrency, formatDate, formatNumber } from '../../lib/format'
+import { AppLink, StatusBadge, useMediaQuery, useTabsStyles } from '../../components/ui'
 import { BADGE_WARNING_FG } from '../../theme/fluentTheme'
 import { relativeDay } from './pipeline'
 
@@ -86,21 +86,29 @@ const useStyles = makeStyles({
   tabs: {
     ...shorthands.padding(0, tokens.spacingHorizontalS),
     borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    overflowX: 'auto',
+    flexWrap: 'wrap',
   },
   tabCount: { marginInlineStart: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground3, fontWeight: tokens.fontWeightSemibold },
   panel: { flex: 1, minWidth: 0, overflowX: 'auto' },
   cell: {
     verticalAlign: 'top',
+    overflowWrap: 'anywhere',
     ':first-child': { paddingInlineStart: tokens.spacingHorizontalXL },
     ':last-child': { paddingInlineEnd: tokens.spacingHorizontalXL },
     '& > a': { display: 'inline-block', minHeight: '24px' },
+    '& .fui-Badge': { height: 'auto', minHeight: '20px', maxWidth: '100%', whiteSpace: 'normal' },
   },
-  head: { whiteSpace: 'nowrap', ':first-child': { paddingInlineStart: tokens.spacingHorizontalXL }, ':last-child': { paddingInlineEnd: tokens.spacingHorizontalXL } },
+  head: {
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
+    '& .fui-TableHeaderCell__button': { height: 'auto', minHeight: '32px', whiteSpace: 'normal' },
+    ':first-child': { paddingInlineStart: tokens.spacingHorizontalXL },
+    ':last-child': { paddingInlineEnd: tokens.spacingHorizontalXL },
+  },
   muted: { color: tokens.colorNeutralForeground2 },
-  money: { textAlign: 'end', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+  money: { textAlign: 'end', fontVariantNumeric: 'tabular-nums' },
   moneyHead: { textAlign: 'end', '& .fui-TableHeaderCell__button': { justifyContent: 'flex-end' } },
-  date: { whiteSpace: 'nowrap', color: tokens.colorNeutralForeground2 },
+  date: { color: tokens.colorNeutralForeground2 },
   due: { color: BADGE_WARNING_FG, fontWeight: tokens.fontWeightSemibold },
   stackItem: {
     display: 'flex',
@@ -131,7 +139,7 @@ export function AttentionPanel({
     <section aria-labelledby={`${idPrefix}-heading`} className="min-w-0">
       <Card className={mergeClasses(styles.card, 'h-full')}>
         <Subtitle2 as="h2" id={`${idPrefix}-heading`} className={styles.header}>
-          Needs your attention <span className={styles.count}>({items.length})</span>
+          Needs your attention <span className={styles.count}>({formatNumber(items.length)})</span>
         </Subtitle2>
         {items.length === 0 ? (
           <Body1 as="p" className={styles.empty}>
@@ -166,7 +174,7 @@ export function AttentionPanel({
         {items.length > ATTENTION_LIMIT && (
           <div className={styles.footer}>
             <Button appearance="transparent" aria-controls={`${idPrefix}-list`} aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
-              {showAll ? 'Show fewer' : `Show all ${items.length}`}
+              {showAll ? 'Show fewer' : `Show all ${formatNumber(items.length)}`}
             </Button>
           </div>
         )}
@@ -190,6 +198,7 @@ const ROW_LIMIT = 5
 
 export function WorkTabs({ tabs, label = 'Opportunity work lists', idPrefix = 'work' }: { tabs: WorkTab[]; label?: string; idPrefix?: string }) {
   const styles = useStyles()
+  const tabStyles = useTabsStyles()
   const [selected, setSelected] = useState(() => (tabs.find(t => t.rows.length > 0) ?? tabs[0])?.id)
   const tab = tabs.find(t => t.id === selected) ?? tabs[0]
   return (
@@ -197,9 +206,9 @@ export function WorkTabs({ tabs, label = 'Opportunity work lists', idPrefix = 'w
       <Card className={mergeClasses(styles.card, 'h-full')}>
         <TabList className={styles.tabs} selectedValue={tab.id} onTabSelect={(_, d) => setSelected(String(d.value))}>
           {tabs.map(t => (
-            <Tab key={t.id} id={`${idPrefix}-tab-${t.id}`} value={t.id}>
+            <Tab key={t.id} id={`${idPrefix}-tab-${t.id}`} value={t.id} className={tabStyles.tab}>
               {t.label}
-              <span className={styles.tabCount}>({t.rows.length})</span>
+              <span className={styles.tabCount}>({formatNumber(t.rows.length)})</span>
             </Tab>
           ))}
         </TabList>
@@ -249,7 +258,8 @@ function OppList({ tab }: { tab: WorkTab }) {
               <Body1 as="p" className={styles.stackMeta}>
                 {customerName(o)} {MIDDOT} {formatCurrency(o.estRevenue)} {MIDDOT}{' '}
                 <span className={d.due ? styles.due : undefined}>
-                  {tab.date.header.toLowerCase()} {d.text}{d.relative && ` (${d.relative})`}
+                  {tab.date.header.toLowerCase()} {d.text}
+                  {d.relative && ` (${d.relative})`}
                 </span>
               </Body1>
             </li>
@@ -291,7 +301,11 @@ function OppList({ tab }: { tab: WorkTab }) {
               <TableCell className={mergeClasses(styles.cell, styles.money)}>{formatCurrency(o.estRevenue)}</TableCell>
               <TableCell className={mergeClasses(styles.cell, styles.date, d.due && styles.due)}>
                 {d.text}
-                {d.relative && <div className="whitespace-normal"><Caption1>{d.relative}</Caption1></div>}
+                {d.relative && (
+                  <div className="whitespace-normal">
+                    <Caption1>{d.relative}</Caption1>
+                  </div>
+                )}
               </TableCell>
               <TableCell className={styles.cell}>
                 <StatusBadge status={o.status} />

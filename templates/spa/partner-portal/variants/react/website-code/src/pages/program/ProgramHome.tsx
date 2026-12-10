@@ -17,8 +17,8 @@ import { Container } from '../../components/Layout'
 import { AppLink, Breadcrumbs, ButtonLink, StatusBadge, usePageTitle } from '../../components/ui'
 import { useApp } from '../../store/AppStore'
 import { PARTNER_ROLES, ROLE_LABELS, can, distributedOpportunities, isPartnerOrgRole, managedOpportunities } from '../../lib/access'
-import { formatCompactCurrency, formatDate } from '../../lib/format'
-import { APPLICATION_REVIEW_TIME, CRITERIA, FAQS, TIER_BENEFITS, TIERS, type TierCell } from '../../lib/program'
+import { formatCompactCurrency, formatDate, formatNumber } from '../../lib/format'
+import { APPLICATION_REVIEW_TIME, CRITERIA, FAQS, HOW_IT_WORKS, PROGRAM_OVERVIEW, TIER_BENEFITS, TIERS, type TierCell } from '../../lib/program'
 import { loadDashboard } from '../../services/loaders'
 import { useLiveLoad } from '../../services/useLiveLoad'
 import { FigureStrip, type GlanceFigure } from '../home/PipelineGlance'
@@ -32,12 +32,6 @@ const FAQS_URL = '/partner-program/partner-program-FAQs/'
 const REGISTER = '/profile/register-to-be-a-partner/'
 const MIDDOT = '\u00B7'
 const FAQ_PREVIEW = 3
-
-const HOW_IT_WORKS: { title: string; desc: string }[] = [
-  { title: 'Apply', desc: 'Sign in or create an account, then submit the partner registration for your organization.' },
-  { title: 'Get approved', desc: `Zava reviews your application (example review time: ${APPLICATION_REVIEW_TIME}). Approval makes you the Partner Admin.` },
-  { title: 'Start selling', desc: 'Receive distributed opportunities, register the deals you source and manage your customers in the portal.' },
-]
 
 const useStyles = makeStyles({
   highlights: { margin: 0, marginBottom: tokens.spacingVerticalXXXL, rowGap: tokens.spacingVerticalL },
@@ -83,8 +77,11 @@ const useStyles = makeStyles({
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    width: '32px',
-    height: '32px',
+    minWidth: '32px',
+    minHeight: '32px',
+    maxWidth: '40%',
+    paddingInline: tokens.spacingHorizontalS,
+    overflowWrap: 'anywhere',
     borderRadius: tokens.borderRadiusCircular,
     color: tokens.colorNeutralForegroundOnBrand,
     backgroundColor: tokens.colorBrandBackground,
@@ -101,8 +98,21 @@ const useStyles = makeStyles({
   faqCard: { ...shorthands.padding('0'), rowGap: '0' },
   faqItem: { ':not(:last-child)': { borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` } },
   faqHeader: { margin: 0 },
-  faqButton: { minHeight: '52px', fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
-  faqAnswer: { display: 'block', margin: 0, ...shorthands.padding(0, tokens.spacingHorizontalM, tokens.spacingVerticalL), color: tokens.colorNeutralForeground2, maxWidth: '70ch' },
+  faqButton: {
+    height: 'auto',
+    minHeight: '52px',
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground1,
+  },
+  faqAnswer: {
+    display: 'block',
+    margin: 0,
+    ...shorthands.padding(0, tokens.spacingHorizontalM, tokens.spacingVerticalL),
+    color: tokens.colorNeutralForeground2,
+    maxWidth: '70ch',
+  },
 })
 
 const cellText = (v: TierCell | undefined) => (v === true ? 'Included' : v === false || v === undefined ? 'Not included' : v)
@@ -128,17 +138,19 @@ export default function ProgramHome() {
     },
     ...(member
       ? []
-      : [{
-          to: nonPartner ? REGISTER : APPLY,
-          title: nonPartner ? (application ? 'Your partner application' : 'Register to be a partner') : 'Become a partner',
-          desc: nonPartner
-            ? application
-              ? 'Check the status of the application you submitted for your organization.'
-              : 'Tell us about your organization. Approval makes your company a partner and you its Partner Admin.'
-            : 'See how to apply, what happens after you submit your application and how approval assigns your Partner Admin.',
-          cta: nonPartner ? (application ? 'View your application' : 'Start your registration') : 'Start your application',
-          icon: <PersonAdd20Regular />,
-        }]),
+      : [
+          {
+            to: nonPartner ? REGISTER : APPLY,
+            title: nonPartner ? (application ? 'Your partner application' : 'Register to be a partner') : 'Become a partner',
+            desc: nonPartner
+              ? application
+                ? 'Check the status of the application you submitted for your organization.'
+                : 'Tell us about your organization. Approval makes your company a partner and you its Partner Admin.'
+              : 'See how to apply, what happens after you submit your application and how approval assigns your Partner Admin.',
+            cta: nonPartner ? (application ? 'View your application' : 'Start your registration') : 'Start your application',
+            icon: <PersonAdd20Regular />,
+          },
+        ]),
     {
       to: FAQS_URL,
       title: 'Frequently asked questions',
@@ -182,10 +194,7 @@ export default function ProgramHome() {
         alt="A team of colleagues collaborating around laptops"
         actions={heroActions}
       >
-        <p>
-          Receive qualified opportunities distributed by Zava, protect the deals you source with registration, and unlock co-marketing funds, technical enablement and partner support as you
-          grow through the program tiers.
-        </p>
+        <p>{PROGRAM_OVERVIEW}</p>
       </ProgramHero>
 
       <dl className={`grid grid-cols-2 md:grid-cols-4 gap-x-6 ${styles.highlights}`}>
@@ -280,16 +289,21 @@ function PartnershipBand() {
   const figures: GlanceFigure[] = [
     {
       label: 'Protected deals',
-      value: String(active.length),
-      hint: expiring.length ? `${expiring.length} registration${expiring.length === 1 ? '' : 's'} expiring` : 'Active deal registrations',
+      value: formatNumber(active.length),
+      hint: expiring.length ? `${formatNumber(expiring.length)} registration${expiring.length === 1 ? '' : 's'} expiring` : 'Active deal registrations',
       to: managedRoute(),
       warn: expiring.length > 0,
     },
     ...(canDistributed
-      ? [{ label: 'Distributed to you', value: String(distributed.length), hint: 'Leads awaiting your response', to: OPP_ROUTES.distributed }]
+      ? [{ label: 'Distributed to you', value: formatNumber(distributed.length), hint: 'Leads awaiting your response', to: OPP_ROUTES.distributed }]
       : []),
     { label: 'Open pipeline', value: formatCompactCurrency(sumRevenue(managed.filter(o => !isClosed(o)))), hint: 'Managed opportunities', to: managedRoute() },
-    { label: 'Won revenue', value: formatCompactCurrency(sumRevenue(won)), hint: `${won.length} won ${won.length === 1 ? 'opportunity' : 'opportunities'}`, to: managedRoute({ status: 'won' }) },
+    {
+      label: 'Won revenue',
+      value: formatCompactCurrency(sumRevenue(won)),
+      hint: `${formatNumber(won.length)} won ${won.length === 1 ? 'opportunity' : 'opportunities'}`,
+      to: managedRoute({ status: 'won' }),
+    },
   ]
 
   return (
@@ -328,7 +342,7 @@ function TierPreview() {
       <div className={styles.sectionHead}>
         <SectionTitle eyebrow="Program tiers" title="Grow through four partner tiers" id="tiers-heading" />
         <AppLink to={DETAILS} className={styles.moreLink}>
-          Compare all tier benefits <ArrowRight16Regular aria-hidden="true" />
+          Compare all tier benefits <ArrowRight16Regular className="bidi-progress-icon" aria-hidden="true" />
         </AppLink>
       </div>
       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -361,7 +375,7 @@ function FaqPreview() {
       <div className={styles.sectionHead}>
         <SectionTitle eyebrow="Questions" title="Popular questions" id="faq-preview-heading" />
         <AppLink to={FAQS_URL} className={styles.moreLink}>
-          See all {FAQS.length} questions <ArrowRight16Regular aria-hidden="true" />
+          See all {formatNumber(FAQS.length)} questions <ArrowRight16Regular className="bidi-progress-icon" aria-hidden="true" />
         </AppLink>
       </div>
       <Card className={styles.faqCard}>

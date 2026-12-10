@@ -17,19 +17,16 @@ import { ArrowMaximizeVertical20Regular, ArrowMinimizeVertical20Regular, Documen
 import { isPartnerOrgRole } from '../../lib/access'
 import { useApp } from '../../store/AppStore'
 import { Container } from '../../components/Layout'
-import { Button, ButtonLink, PageHeader } from '../../components/ui'
+import { Button, ButtonLink, MachineValue, PageHeader } from '../../components/ui'
 import { PROGRAM_CRUMB } from './ProgramHero'
-import { FAQS } from '../../lib/program'
-
-const PARTNER_TEAM_EMAIL = 'partners@zava.com'
-
-
+import { FAQS, PARTNER_TEAM_EMAIL } from '../../lib/program'
 
 const useStyles = makeStyles({
   card: { maxWidth: '56rem', ...shorthands.padding('0'), rowGap: '0' },
   item: { ':not(:last-child)': { borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` } },
   header: { margin: 0 },
   headerButton: {
+    height: 'auto',
     minHeight: '56px',
     paddingInline: tokens.spacingHorizontalL,
     fontSize: tokens.fontSizeBase400,
@@ -101,7 +98,11 @@ export default function ProgramFAQs() {
           Still have a question?
         </Subtitle1>
         <Body1 as="p" className={styles.nextBody}>
-          Email the partner team at <FluentLink href={`mailto:${PARTNER_TEAM_EMAIL}`} inline>{PARTNER_TEAM_EMAIL}</FluentLink> and the Zava channel team will get back to you.
+          Email the partner team at{' '}
+          <FluentLink href={`mailto:${PARTNER_TEAM_EMAIL}`} inline>
+            <MachineValue>{PARTNER_TEAM_EMAIL}</MachineValue>
+          </FluentLink>{' '}
+          and the Zava channel team will get back to you.
         </Body1>
         <div className="mt-4 flex flex-wrap gap-2">
           {isPartner ? (

@@ -1,4 +1,4 @@
-import { Caption1, Subtitle1, makeStyles, shorthands, tokens } from '@fluentui/react-components'
+import { Caption1, FluentProvider, Subtitle1, makeStyles, shorthands, tokens } from '@fluentui/react-components'
 import { VerticalStackedBarChart } from '@fluentui/react-charts'
 import type { Opportunity } from '../../data/types'
 import { ChartCard } from '../../components/charts'
@@ -6,7 +6,14 @@ import { CURRENCY, formatCompactCurrency, formatCurrency } from '../../lib/forma
 import { closeDateOf, NEUTRAL_SERIES, OUTCOME_COLOR } from './pipeline'
 
 const CHART_CULTURE = CURRENCY.locale
-const CHART_MARGINS = { top: 16, bottom: 36, left: 64, right: 24 }
+const CHART_MARGINS = {
+  top: 16,
+  bottom: 36,
+  /* bidi-physical: The fixed-LTR chronological plot keeps room for its value axis on the left; verify=ltr,rtl */
+  left: 64,
+  /* bidi-physical: The fixed-LTR chronological plot keeps its trailing canvas margin on the right; verify=ltr,rtl */
+  right: 24,
+}
 const MIDDOT = '\u00B7'
 
 type Outcome = 'Won' | 'Open' | 'Lost' | 'Canceled'
@@ -42,7 +49,14 @@ const useStyles = makeStyles({
     '@media (forced-colors: active)': { forcedColorAdjust: 'none' },
   },
   legend: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalL, marginTop: tokens.spacingVerticalL, color: tokens.colorNeutralForeground2 },
-  swatch: { display: 'inline-block', width: '10px', height: '10px', marginInlineEnd: tokens.spacingHorizontalSNudge, borderRadius: tokens.borderRadiusSmall, '@media (forced-colors: active)': { forcedColorAdjust: 'none' } },
+  swatch: {
+    display: 'inline-block',
+    width: '10px',
+    height: '10px',
+    marginInlineEnd: tokens.spacingHorizontalSNudge,
+    borderRadius: tokens.borderRadiusSmall,
+    '@media (forced-colors: active)': { forcedColorAdjust: 'none' },
+  },
   empty: { display: 'block', margin: 0, color: tokens.colorNeutralForeground2 },
 })
 
@@ -87,8 +101,13 @@ export function PipelineTrends({ rows, phrase }: { rows: Opportunity[]; phrase: 
       <div className={styles.grid}>
         <ChartCard
           title="Revenue by close month"
+          avoidLabelOverlap
+          bidiId="chronological-chart"
           summary={months.map(m => `${m.label}: ${series.map(s => `${s.name} ${formatCurrency(m.totals[s.name])}`).join(', ')}`).join('; ') || 'No data'}
-          table={{ columns: ['Close month', ...series.map(s => s.name)], rows: months.map(m => [m.label, ...series.map(s => formatCurrency(m.totals[s.name]))]) }}
+          table={{
+            columns: ['Close month', ...series.map(s => s.name)],
+            rows: months.map(m => [m.label, ...series.map(s => formatCurrency(m.totals[s.name]))]),
+          }}
         >
           {size =>
             months.length === 0 ? (
@@ -96,21 +115,29 @@ export function PipelineTrends({ rows, phrase }: { rows: Opportunity[]; phrase: 
                 No opportunities {phrase}.
               </Caption1>
             ) : (
-              <VerticalStackedBarChart
-                {...size}
-                culture={CHART_CULTURE}
-                margins={CHART_MARGINS}
-                roundedTicks
-                maxBarWidth={44}
-                chartTitle="Revenue by close month"
-                yAxisTickFormat={formatCompactCurrency}
-                legendProps={{ enabledWrapLines: true }}
-                data={months.map(m => ({
-                  xAxisPoint: m.short,
-                  xAxisCalloutData: m.label,
-                  chartData: series.map(s => ({ legend: s.name, data: m.totals[s.name], color: s.color, yAxisCalloutData: formatCurrency(m.totals[s.name]) })),
-                }))}
-              />
+              /* bidi-fixed: The chronological plot preserves increasing dates from left to right while surrounding controls follow the UI; verify=ltr,rtl */
+              <FluentProvider dir="ltr" data-bidi-id="chronological-plot" style={{ backgroundColor: 'transparent' }}>
+                <VerticalStackedBarChart
+                  {...size}
+                  culture={CHART_CULTURE}
+                  margins={CHART_MARGINS}
+                  roundedTicks
+                  maxBarWidth={44}
+                  chartTitle="Revenue by close month"
+                  yAxisTickFormat={formatCompactCurrency}
+                  legendProps={{ enabledWrapLines: true }}
+                  data={months.map(m => ({
+                    xAxisPoint: m.short,
+                    xAxisCalloutData: m.label,
+                    chartData: series.map(s => ({
+                      legend: s.name,
+                      data: m.totals[s.name],
+                      color: s.color,
+                      yAxisCalloutData: formatCurrency(m.totals[s.name]),
+                    })),
+                  }))}
+                />
+              </FluentProvider>
             )
           }
         </ChartCard>
@@ -118,7 +145,10 @@ export function PipelineTrends({ rows, phrase }: { rows: Opportunity[]; phrase: 
         <ChartCard
           title="Revenue by territory"
           summary={territories.map(t => `${t.name}: ${formatCurrency(t.total)} (${formatCurrency(t.won)} won)`).join('; ') || 'No data'}
-          table={{ columns: ['Territory', 'Won', 'Open', 'Total'], rows: territories.map(t => [t.name, formatCurrency(t.won), formatCurrency(t.open), formatCurrency(t.total)]) }}
+          table={{
+            columns: ['Territory', 'Won', 'Open', 'Total'],
+            rows: territories.map(t => [t.name, formatCurrency(t.won), formatCurrency(t.open), formatCurrency(t.total)]),
+          }}
         >
           {() =>
             territories.length === 0 ? (
@@ -131,7 +161,9 @@ export function PipelineTrends({ rows, phrase }: { rows: Opportunity[]; phrase: 
                   {territories.map(t => (
                     <li key={t.name}>
                       <div className={styles.barTop}>
-                        <span className={styles.barName}>{t.name}</span>
+                        <span className={styles.barName}>
+                          <bdi>{t.name}</bdi>
+                        </span>
                         <Caption1 className={styles.barValue}>
                           {formatCompactCurrency(t.total)} {MIDDOT} {formatCompactCurrency(t.won)} won
                         </Caption1>

@@ -2,7 +2,7 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { Body1, Body1Strong, Caption1Strong, Card, Subtitle1, Title1, makeStyles, mergeClasses, shorthands, tokens } from '@fluentui/react-components'
 import { AppLink } from '../../components/ui'
 import { ImageWithSkeleton } from '../../components/skeletons'
-import { APPLICATION_REVIEW_TIME } from '../../lib/program'
+export { PROGRAM_STATS } from '../../lib/program'
 import { HERO_NAVY, ON_NAVY_FG, SHELL_ACCENT, contosoBrand, onNavyFocusVars, withAlpha } from '../../theme/fluentTheme'
 
 const UNSPLASH = (id: string) => `https://images.unsplash.com/photo-${id}?w=1600&h=700&fit=crop`
@@ -29,15 +29,21 @@ const HERO_GLOW = `radial-gradient(circle at center, ${withAlpha(contosoBrand[80
 
 const useHeroStyles = makeStyles({
   hero: { backgroundColor: HERO_NAVY },
-  image: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '100%', '@media (min-width: 768px)': { width: '62%' } },
+  image: { position: 'absolute', top: 0, bottom: 0, insetInlineEnd: 0, width: '100%', '@media (min-width: 768px)': { width: '62%' } },
   imageFill: { width: '100%', height: '100%' },
   eyebrow: { display: 'block', margin: 0, color: contosoBrand[130] },
   rule: { width: '1px', height: '16px', backgroundColor: SHELL_ACCENT },
   title: { display: 'block', margin: 0, color: ON_NAVY_FG },
-  body: { display: 'block', marginTop: tokens.spacingVerticalL, color: withAlpha(ON_NAVY_FG, 0.85), fontSize: tokens.fontSizeBase400, lineHeight: tokens.lineHeightBase400 },
-  fade: { background: HERO_FADE },
+  body: {
+    display: 'block',
+    marginTop: tokens.spacingVerticalL,
+    color: withAlpha(ON_NAVY_FG, 0.85),
+    fontSize: tokens.fontSizeBase400,
+    lineHeight: tokens.lineHeightBase400,
+  },
+  fade: { background: HERO_FADE, ':dir(rtl)': { background: HERO_FADE.replace('to right', 'to left') } },
   scrim: { backgroundColor: withAlpha(HERO_NAVY, 0.9) },
-  glow: { top: '-30%', right: '-10%', width: '60%', height: '120%', background: HERO_GLOW },
+  glow: { top: '-30%', insetInlineEnd: '-10%', width: '60%', height: '120%', background: HERO_GLOW },
   sectionEyebrow: {
     display: 'block',
     margin: 0,
@@ -79,7 +85,7 @@ export function ProgramHero({
 }) {
   const styles = useHeroStyles()
   return (
-    <section className={mergeClasses('relative overflow-hidden mb-8', styles.hero)} style={ON_NAVY_VARS} aria-label={eyebrow}>
+    <section data-bidi-id="program-hero" className={mergeClasses('relative overflow-hidden mb-8', styles.hero)} style={ON_NAVY_VARS} aria-label={eyebrow}>
       <div className={styles.image} aria-hidden={alt === '' || undefined}>
         <ImageWithSkeleton src={UNSPLASH(imageId)} alt={alt} className={styles.imageFill} style={ON_NAVY_IMAGE_VARS} />
       </div>
@@ -96,9 +102,7 @@ export function ProgramHero({
         <Title1 as={headingLevel} className={styles.title}>
           {title}
         </Title1>
-        {children && (
-          <div className={styles.body}>{children}</div>
-        )}
+        {children && <div className={styles.body}>{children}</div>}
         {actions && <div className="mt-7 flex flex-wrap gap-3">{actions}</div>}
       </div>
     </section>
@@ -178,7 +182,13 @@ export function LinkCard({
           {eyebrow}
         </Caption1Strong>
       )}
-      <Heading className={styles.title} style={{ fontSize: titleSize === 'lg' ? tokens.fontSizeBase500 : tokens.fontSizeBase300, lineHeight: titleSize === 'lg' ? tokens.lineHeightBase500 : tokens.lineHeightBase300 }}>
+      <Heading
+        className={styles.title}
+        style={{
+          fontSize: titleSize === 'lg' ? tokens.fontSizeBase500 : tokens.fontSizeBase300,
+          lineHeight: titleSize === 'lg' ? tokens.lineHeightBase500 : tokens.lineHeightBase300,
+        }}
+      >
         <AppLink to={to} className={styles.link}>
           {title}
         </AppLink>
@@ -198,9 +208,3 @@ export function LinkCard({
 export const PROGRAM_CRUMB = { label: 'Partner program', to: '/partner-program/' }
 
 /** Program headline figures — shared wording for Home and Program home. */
-export const PROGRAM_STATS = [
-  { value: '4', label: 'Partner tiers' },
-  { value: '180 days', label: 'Deal registration protection' },
-  { value: APPLICATION_REVIEW_TIME, label: 'Typical application review (example)' },
-  { value: 'Up to $50K', label: 'Co-marketing funds (Gold tier)' },
-]

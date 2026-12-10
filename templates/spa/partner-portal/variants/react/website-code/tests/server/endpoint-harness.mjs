@@ -15,6 +15,7 @@ export const keys = {
   opportunityproducts: 'opportunityproductid',
   adx_dealregistrationrequests: 'adx_dealregistrationrequestid',
   adx_portalcomments: 'activityid',
+  activityparties: 'activitypartyid',
   territories: 'territoryid',
   adx_invitations: 'adx_invitationid',
 }

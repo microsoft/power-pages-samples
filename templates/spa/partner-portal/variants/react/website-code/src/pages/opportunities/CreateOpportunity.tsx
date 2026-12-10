@@ -43,7 +43,7 @@ function ChoicePill({ selected, onClick, children }: { selected: boolean; onClic
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-left text-navy hover:border-teal aria-pressed:border-teal aria-pressed:bg-teal-dim aria-pressed:text-teal-dark pointer-coarse:min-h-12"
+      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-start text-navy hover:border-teal aria-pressed:border-teal aria-pressed:bg-teal-dim aria-pressed:text-teal-dark pointer-coarse:min-h-12"
     >
       {selected ? <CheckmarkCircle16Filled aria-hidden="true" /> : <Circle16Regular aria-hidden="true" />}
       {children}
@@ -176,21 +176,29 @@ export default function CreateOpportunity() {
       <ul className="my-3 flex flex-wrap gap-x-4 gap-y-1 lg:flex-col">
         {essentials.map(({ id, label, filled }) => (
           <li key={id}>
-            <button type="button" className="inline-flex items-center gap-2 min-h-11 text-teal-dark hover:underline lg:min-h-9"
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 min-h-11 text-teal-dark hover:underline lg:min-h-9"
               onClick={e => {
                 const field = document.getElementById(id)
                 if (!field || field.matches(':disabled')) return
                 e.currentTarget.closest('details')?.removeAttribute('open')
                 field.focus()
                 field.scrollIntoView({ block: 'center' })
-              }}>
+              }}
+            >
               {filled ? <CheckmarkCircle20Filled aria-hidden="true" /> : <Circle20Regular aria-hidden="true" />}
-              {label}<span className="sr-only">: {filled ? 'supplied' : 'needed'}</span>
+              {label}
+              <span className="sr-only">: {filled ? 'supplied' : 'needed'}</span>
             </button>
           </li>
         ))}
       </ul>
-      {!stacked && <p className="text-sm font-semibold" role="status">{progress}</p>}
+      {!stacked && (
+        <p className="text-sm font-semibold" role="status">
+          {progress}
+        </p>
+      )}
       <p className="mt-3 pt-3 border-t border-line text-muted">
         Creating opens the deal in Managed opportunities. Add products and customer contacts there; deal registration is a separate action.
       </p>
@@ -233,12 +241,16 @@ export default function CreateOpportunity() {
             <Panel bodyClassName="p-0">
               <details>
                 <summary className="min-h-12 cursor-pointer px-4 py-3 font-semibold text-teal-dark">
-                  <span aria-live="polite" aria-atomic="true">{progress}</span>
+                  <span aria-live="polite" aria-atomic="true">
+                    {progress}
+                  </span>
                 </summary>
                 <div className="border-t border-line p-4">{checklist}</div>
               </details>
             </Panel>
-          ) : <Panel title="Before you create">{checklist}</Panel>}
+          ) : (
+            <Panel title="Before you create">{checklist}</Panel>
+          )}
         </aside>
         <Panel className="lg:col-start-1 lg:row-start-1 min-w-0">
           <form noValidate onSubmit={submit}>
@@ -261,7 +273,13 @@ export default function CreateOpportunity() {
                 onChange={customerId => setForm(f => ({ ...f, customerId }))}
                 error={customerError}
               />
-              <FormField id="opp-close" label="Estimated close date" required error={closeError} hint="Choose a shortcut or enter the date you expect the customer to decide.">
+              <FormField
+                id="opp-close"
+                label="Estimated close date"
+                required
+                error={closeError}
+                hint="Choose a shortcut or enter the date you expect the customer to decide."
+              >
                 <div role="group" aria-label="Close date shortcuts" className="mb-2 flex flex-wrap gap-2">
                   {[30, 90].map(days => {
                     const date = localIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days))
@@ -287,13 +305,14 @@ export default function CreateOpportunity() {
             </FormSection>
             <details ref={optionalDetails} className="mb-4 rounded-md border border-line">
               <summary className="min-h-12 cursor-pointer rounded-md px-4 py-3 font-semibold text-navy hover:bg-ground">
-                Optional details{' '}
-                <span className="ml-1 font-normal text-muted">Forecast, ownership and notes</span>
+                Optional details <span className="ms-1 font-normal text-muted">Forecast, ownership and notes</span>
               </summary>
               <div className="border-t border-line px-4 pt-4">
                 <FormSection title="Forecast and ownership" columns={2}>
                   <fieldset className="col-span-full min-w-0">
-                    <legend className="mb-2 font-semibold">Purchase timeframe <span className="font-normal text-muted">(optional)</span></legend>
+                    <legend className="mb-2 font-semibold">
+                      Purchase timeframe <span className="font-normal text-muted">(optional)</span>
+                    </legend>
                     <div className="flex flex-wrap gap-2">
                       {PURCHASE_TIMEFRAMES.map(timeframe => (
                         <ChoicePill

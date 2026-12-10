@@ -134,7 +134,7 @@ export function Comments({
                   </Text>{' '}
                   · {formatDateTime(c.createdOn)}
                 </Caption1>
-                <Body1 as="p" className={styles.text}>
+                <Body1 as="p" dir="auto" className={styles.text}>
                   {c.text}
                 </Body1>
               </div>

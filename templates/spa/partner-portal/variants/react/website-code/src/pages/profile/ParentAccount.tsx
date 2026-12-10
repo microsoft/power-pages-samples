@@ -6,18 +6,8 @@ import { Container } from '../../components/Layout'
 import { useFormGuard } from '../../components/UnsavedChanges'
 import { DataTable, type Column } from '../../components/DataTable'
 import { createdOnColumn } from '../../components/createdOnColumn'
-import { Alert, AppLink, Button, ButtonLink, PageHeader, Panel } from '../../components/ui'
-import {
-  AddressField,
-  FieldList,
-  FormField,
-  PHONE_HINT,
-  Select,
-  TextArea,
-  TextInput,
-  requiredFieldErrors,
-  type FormError,
-} from '../../components/forms'
+import { Alert, AppLink, Button, ButtonLink, MachineValue, PageHeader, Panel } from '../../components/ui'
+import { AddressField, FieldList, FormField, PHONE_HINT, Select, TextArea, TextInput, requiredFieldErrors, type FormError } from '../../components/forms'
 import { can, partnerContacts } from '../../lib/access'
 import { formatAddress, fullName } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
@@ -45,7 +35,10 @@ const useStyles = makeStyles({
 
 export default function ParentAccount() {
   const { db, session, mode } = useApp()
-  const load = useLiveLoad('team', asLoad(signal => loadPartnerTeam(undefined, signal)))
+  const load = useLiveLoad(
+    'team',
+    asLoad(signal => loadPartnerTeam(undefined, signal)),
+  )
   const account = db.accounts.find(a => a.id === session.partnerId)
   if (mode === 'live' && load.status === 'loading') return <PageSkeleton variant="form" />
   return (
@@ -59,7 +52,11 @@ export default function ParentAccount() {
         <LoadError load={load} />
       ) : account ? (
         <div className="space-y-6">
-          {can(session.role, 'parent-account:edit') ? <AccountForm key={account.id} account={account} refresh={load.reload} /> : <AccountView account={account} />}
+          {can(session.role, 'parent-account:edit') ? (
+            <AccountForm key={account.id} account={account} refresh={load.reload} />
+          ) : (
+            <AccountView account={account} />
+          )}
           <ContactsPanel refresh={load.reload} />
         </div>
       ) : (
@@ -79,9 +76,9 @@ function AccountView({ account }: { account: Account }) {
       <FieldList
         items={[
           { label: 'Account name', value: account.name },
-          { label: 'Main phone', value: account.phone },
-          { label: 'Email', value: account.email },
-          { label: 'Website', value: account.website },
+          { label: 'Main phone', value: account.phone && <MachineValue>{account.phone}</MachineValue> },
+          { label: 'Email', value: account.email && <MachineValue>{account.email}</MachineValue> },
+          { label: 'Website', value: account.website && <MachineValue>{account.website}</MachineValue> },
           { label: 'Address', value: formatAddress(account.address) },
           { label: 'Primary contact', value: primary ? fullName(primary) : undefined },
           { label: 'Description', value: account.description },
@@ -105,7 +102,7 @@ function AccountForm({ account, refresh }: { account: Account; refresh: () => Pr
   })
   const [address, setAddress] = useState(account.address)
   const [errors, setErrors] = useState<FormError[]>([])
-  const guard = useFormGuard({ f, address }, `Company details: ${account.name}`)
+  const guard = useFormGuard({ f, address }, `Company details: ${account.name}`)
   const saved = useInlineFeedback({ f, address })
   const saving = usePendingAction()
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF(s => ({ ...s, [k]: e.target.value }))
@@ -146,7 +143,14 @@ function AccountForm({ account, refresh }: { account: Account; refresh: () => Pr
   }
 
   return (
-    <form onSubmit={e => { e.preventDefault(); void saving.run(() => onSubmit(e)) }} noValidate className="max-w-3xl">
+    <form
+      onSubmit={e => {
+        e.preventDefault()
+        void saving.run(() => onSubmit(e))
+      }}
+      noValidate
+      className="max-w-3xl"
+    >
       <FormErrorSummary errors={errors} />
       <Panel title="Company details">
         <div className={styles.fields}>
@@ -242,7 +246,12 @@ function ContactsPanel({ refresh }: { refresh: () => Promise<void> }) {
                 c.id === session.contact?.id ? null : (
                   <Menu positioning="below-end">
                     <MenuTrigger disableButtonEnhancement>
-                      <FluentButton appearance="subtle" className={styles.menuTrigger} icon={<MoreHorizontal20Regular />} aria-label={`More actions for ${fullName(c)}`} />
+                      <FluentButton
+                        appearance="subtle"
+                        className={styles.menuTrigger}
+                        icon={<MoreHorizontal20Regular />}
+                        aria-label={`More actions for ${fullName(c)}`}
+                      />
                     </MenuTrigger>
                     <MenuPopover>
                       <MenuList>

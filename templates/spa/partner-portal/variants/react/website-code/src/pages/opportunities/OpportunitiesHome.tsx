@@ -5,7 +5,7 @@ import type { Opportunity } from '../../data/types'
 import { Container } from '../../components/Layout'
 import { ButtonLink, PageHeader, useRouterNavigate } from '../../components/ui'
 import { can, distributedOpportunities, managedOpportunities } from '../../lib/access'
-import { formatCompactCurrency } from '../../lib/format'
+import { formatCompactCurrency, formatNumber, formatPercent } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { PageSkeleton } from '../../components/skeletons'
 import { loadOpportunityRows } from '../../services/opportunities'
@@ -19,7 +19,7 @@ import { ACTIVE_REG_STATUSES, OPP_ROUTES, detailsRoute, managedRoute } from './o
 
 const MIDDOT = '\u00B7'
 const EM_DASH = '\u2014'
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`
 
 const useStyles = makeStyles({
   leadStrong: { color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
@@ -92,37 +92,52 @@ export default function OpportunitiesHome() {
 
   const figures: GlanceFigure[] = [
     ...(canDistributed
-      ? [{
-          label: 'Awaiting your response',
-          value: String(distributed.length),
-          hint: responseHint,
-          to: OPP_ROUTES.distributed,
-          warn: responseDue,
-        }]
+      ? [
+          {
+            label: 'Awaiting your response',
+            value: formatNumber(distributed.length),
+            hint: responseHint,
+            to: OPP_ROUTES.distributed,
+            warn: responseDue,
+          },
+        ]
       : []),
-    { label: 'Open pipeline', value: formatCompactCurrency(sumRevenue(open)), hint: plural(open.length, 'open opportunity', 'open opportunities'), to: managedRoute({ view: 'combined' }) },
+    {
+      label: 'Open pipeline',
+      value: formatCompactCurrency(sumRevenue(open)),
+      hint: plural(open.length, 'open opportunity', 'open opportunities'),
+      to: managedRoute({ view: 'combined' }),
+    },
     {
       label: 'Closing in 30 days',
-      value: String(closingSoon.length),
+      value: formatNumber(closingSoon.length),
       hint: `${formatCompactCurrency(sumRevenue(closingSoon))} estimated revenue`,
       warn: closingSoon.length > 0,
     },
     {
       label: 'Win rate',
-      value: wonRevenue + lostRevenue > 0 ? `${Math.round((wonRevenue / (wonRevenue + lostRevenue)) * 100)}%` : EM_DASH,
-      hint: `${won.length} won ${MIDDOT} ${lost.length} lost, by revenue`,
+      value: wonRevenue + lostRevenue > 0 ? formatPercent(wonRevenue / (wonRevenue + lostRevenue)) : EM_DASH,
+      hint: `${formatNumber(won.length)} won ${MIDDOT} ${formatNumber(lost.length)} lost, by revenue`,
+      to: managedRoute({ view: 'combined', status: 'won' }),
     },
     {
       label: 'Active registrations',
-      value: String(activeRegs.length),
-      hint: expiringRegs.length ? `${expiringRegs.length} expiring ${MIDDOT} extend to keep protection` : 'Protecting your partner-sourced deals',
+      value: formatNumber(activeRegs.length),
+      hint: expiringRegs.length ? `${formatNumber(expiringRegs.length)} expiring ${MIDDOT} extend to keep protection` : 'Protecting your partner-sourced deals',
+      to: managedRoute({ view: 'combined' }),
       warn: expiringRegs.length > 0,
     },
   ]
 
   const regExpiry = (o: Opportunity) =>
-    activeRegs.filter(r => r.opportunityId === o.id).map(r => r.expirationDate).filter(Boolean).sort()[0]
-  const registered = open.filter(o => activeRegs.some(r => r.opportunityId === o.id)).sort((a, b) => (regExpiry(a) ?? '9999').localeCompare(regExpiry(b) ?? '9999'))
+    activeRegs
+      .filter(r => r.opportunityId === o.id)
+      .map(r => r.expirationDate)
+      .filter(Boolean)
+      .sort()[0]
+  const registered = open
+    .filter(o => activeRegs.some(r => r.opportunityId === o.id))
+    .sort((a, b) => (regExpiry(a) ?? '9999').localeCompare(regExpiry(b) ?? '9999'))
   const closedOn = (o: Opportunity) => o.actualCloseDate ?? o.estCloseDate
 
   const tabs: WorkTab[] = [
@@ -166,20 +181,22 @@ export default function OpportunitiesHome() {
 
   const cards: { to: string; title: string; body: string; meta?: string; cta: string; icon: ReactElement }[] = [
     ...(canDistributed
-      ? [{
-          to: OPP_ROUTES.distributed,
-          title: 'Distributed opportunities',
-          body: 'Leads Zava has sent to your organization. Accept or decline them before they expire.',
-          meta: `${distributed.length} waiting for a response`,
-          cta: 'Review distributed opportunities',
-          icon: <MailInboxArrowDown20Regular />,
-        }]
+      ? [
+          {
+            to: OPP_ROUTES.distributed,
+            title: 'Distributed opportunities',
+            body: 'Leads Zava has sent to your organization. Accept or decline them before they expire.',
+            meta: `${formatNumber(distributed.length)} waiting for a response`,
+            cta: 'Review distributed opportunities',
+            icon: <MailInboxArrowDown20Regular />,
+          },
+        ]
       : []),
     {
       to: OPP_ROUTES.managed,
       title: 'Managed opportunities',
       body: 'Work the deals you have accepted, created or share with another partner: update details, add products, register and close.',
-      meta: `${open.length} open ${MIDDOT} ${formatCompactCurrency(sumRevenue(open))} estimated revenue`,
+      meta: `${formatNumber(open.length)} open ${MIDDOT} ${formatCompactCurrency(sumRevenue(open))} estimated revenue`,
       cta: 'Go to managed opportunities',
       icon: <Briefcase20Regular />,
     },
@@ -273,7 +290,7 @@ export default function OpportunitiesHome() {
                   )}
                   <CardFooter>
                     <Body1 className={styles.open}>
-                      {c.cta} <ArrowRight16Regular aria-hidden="true" />
+                      {c.cta} <ArrowRight16Regular className="bidi-progress-icon" aria-hidden="true" />
                     </Body1>
                   </CardFooter>
                 </Card>

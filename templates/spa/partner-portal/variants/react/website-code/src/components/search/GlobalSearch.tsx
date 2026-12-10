@@ -1,10 +1,11 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Avatar,
   Button,
   Caption1,
   makeStyles,
+  Portal,
   mergeClasses,
   shorthands,
   Skeleton,
@@ -60,6 +61,9 @@ import { AssistantIcon } from './AssistantIcon'
 import { M3_DURATION, M3_EASING } from '../../lib/motion'
 import { useRoutePreload } from '../../hooks/useRoutePreload'
 import { preloadRoute } from '../../lib/routeModules'
+import { formatNumber } from '../../lib/format'
+import { useDocumentDirection } from '../../hooks/useDocumentDirection'
+import { useBottomObstruction } from '../../hooks/useBottomObstruction'
 
 /** Debounce before a typed query is searched (live: one server logic call per pause). */
 const DEBOUNCE_MS = 200
@@ -67,6 +71,17 @@ const GROUP_LIMIT = 4
 
 const useStyles = makeStyles({
   root: { position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 },
+  assistantFab: {
+    position: 'fixed',
+    insetInlineEnd: '24px',
+    insetBlockEnd: 'calc(24px + var(--fab-inset, 0px))',
+    zIndex: 1000,
+    minWidth: '56px',
+    minHeight: '56px',
+    borderRadius: tokens.borderRadiusCircular,
+    boxShadow: tokens.shadow16,
+    '@media (max-width: 639px)': { insetInlineEnd: '16px', insetBlockEnd: 'calc(16px + var(--fab-inset, 0px))' },
+  },
   bar: {
     display: 'flex',
     alignItems: 'center',
@@ -267,10 +282,10 @@ function Highlight({ text, query }: { text: string; query: string }) {
     .trim()
     .split(/\s+/)
     .filter(t => t.length > 1)
-  if (!terms.length || !text) return <>{text}</>
+  if (!terms.length || !text) return <bdi>{text}</bdi>
   const parts = text.split(new RegExp(`(${terms.map(reEscape).join('|')})`, 'gi'))
   return (
-    <>
+    <bdi>
       {parts.map((p, i) =>
         i % 2 ? (
           <mark key={i} className={s.mark}>
@@ -280,7 +295,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
           <Fragment key={i}>{p}</Fragment>
         ),
       )}
-    </>
+    </bdi>
   )
 }
 
@@ -334,6 +349,7 @@ interface Option {
  * `global-search` server logic in live mode and the scoped seed store in mock mode.
  */
 export function GlobalSearch({ active, onActiveChange }: { active: boolean; onActiveChange: (active: boolean) => void }) {
+  const uiDirection = useDocumentDirection()
   const s = useStyles()
   const { db, session } = useApp()
   const navigate = useNavigate()
@@ -342,6 +358,15 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const assistantTriggerRef = useRef<HTMLButtonElement>(null)
+  const fabRef = useRef<HTMLButtonElement>(null)
+  const [focusLauncher, setFocusLauncher] = useState<'header' | 'fab'>('header')
+  const { inset: bottomInset, modalOpen } = useBottomObstruction()
+  const restoreAssistantFocus = useCallback(() => {
+    const target = focusLauncher === 'fab' ? fabRef.current : assistantTriggerRef.current
+    if (target?.getClientRects().length) target.focus()
+    else triggerRef.current?.focus()
+  }, [focusLauncher])
   const quietFocus = useRef(false)
   const [query, setQuery] = useState('')
   const [view, setView] = useState<'suggest' | 'results'>('suggest')
@@ -350,10 +375,11 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ q: string; sessionKey: string; attempt: number; outcome: SearchOutcome } | null>(null)
   const [recent, setRecent] = useState<RecentEntry[]>(() => loadRecent(session))
-  // closed → nothing; full → full-screen modal; panel → floating window; fab → floating button.
+  // Closed conversations remain available through header/search.
   const [chatMode, setChatMode] = useState<ChatMode>('closed')
   const chatOpen = chatMode === 'full'
   const [turns, setTurns] = useState<ChatTurn[]>([])
+  const [unreadAnswer, setUnreadAnswer] = useState(false)
   const [geometry, setGeometry] = useState({ top: 56, start: 0, wide: true })
   const role = session.role
   const partner = PARTNER_ROLES.includes(role)
@@ -368,6 +394,7 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
     setStateSessionKey(sessionKey)
     setRecent(loadRecent(session))
     setTurns([])
+    setUnreadAnswer(false)
     setChatMode('closed')
     setQuery('')
     setResult(null)
@@ -501,6 +528,7 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
     else navigate(a.path)
   }
   const openChat = (message?: string) => {
+    setFocusLauncher('header')
     if (message) setTurns(t => [...t, { id: nextTurnId(), role: 'user', text: message }])
     setChatMode('full')
   }
@@ -611,7 +639,7 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
       ? `Search unavailable for “${q}”`
       : incomplete
         ? `Partial results for “${q}”`
-        : `Showing ${shownCount} result${shownCount === 1 ? '' : 's'} for “${q}”`
+        : `Showing ${formatNumber(shownCount)} result${shownCount === 1 ? '' : 's'} for “${q}”`
   const counts = hits.reduce<Partial<Record<SearchType, number>>>((acc, h) => ({ ...acc, [h.item.type]: (acc[h.item.type] ?? 0) + 1 }), {})
   const types = TYPE_ORDER.filter(t => counts[t]).sort((a, b) => hits.findIndex(h => h.item.type === a) - hits.findIndex(h => h.item.type === b))
   const chipBar = (current: typeof scope) =>
@@ -631,7 +659,7 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
             }}
           >
             {t === 'all' ? 'All' : TYPE_LABELS[t].plural}
-            <span className={current === t ? undefined : s.chipCount}>&nbsp;{t === 'all' ? hits.length : counts[t]}</span>
+            <span className={current === t ? undefined : s.chipCount}>&nbsp;{formatNumber(t === 'all' ? hits.length : (counts[t] ?? 0))}</span>
           </ToggleButton>
         ))}
       </div>
@@ -739,7 +767,7 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
           ? 'Search unavailable'
           : 'Partial search results'
         : hits.length
-          ? `${hits.length} result${hits.length === 1 ? '' : 's'} for ${q}`
+          ? `${formatNumber(hits.length)} result${hits.length === 1 ? '' : 's'} for ${q}`
           : `No results for ${q}`
     body = (
       <>
@@ -787,10 +815,10 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
                           `more:${t}`,
                           () => showResults(t),
                           row(
-                            <ArrowRight16Regular />,
+                            <ArrowRight16Regular className="bidi-progress-icon" />,
                             undefined,
                             <span className={s.titleLink}>
-                              Show all {rows.length} {TYPE_LABELS[t].plural.toLowerCase()}
+                              Show all {formatNumber(rows.length)} {TYPE_LABELS[t].plural.toLowerCase()}
                             </span>,
                           ),
                           { compact: true },
@@ -810,10 +838,10 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
                     <Search20Regular />,
                     undefined,
                     <span className={s.titleLink}>
-                      Show all {hits.length} result{hits.length === 1 ? '' : 's'} for “{q}”
+                      Show all {formatNumber(hits.length)} result{hits.length === 1 ? '' : 's'} for “{q}”
                     </span>,
                     undefined,
-                    <ArrowRight16Regular />,
+                    <ArrowRight16Regular className="bidi-progress-icon" />,
                   ),
                   { compact: true },
                 ),
@@ -908,13 +936,14 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
       >
         {active ? (
           <Tooltip content="Close search" relationship="label">
-            <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={() => close(true)} />
+            <Button appearance="subtle" icon={<ArrowLeft20Regular className="bidi-progress-icon" />} onClick={() => close(true)} />
           </Tooltip>
         ) : (
           <Search20Regular aria-hidden="true" />
         )}
         <input
           ref={inputRef}
+          dir={query ? 'auto' : uiDirection}
           type="search"
           role="combobox"
           aria-expanded={active}
@@ -966,13 +995,23 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
           </kbd>
         )}
         {
-          <Tooltip content="Ask Partner assistant" relationship="label">
+          <Tooltip content={unreadAnswer ? 'Ask Partner assistant, new answer' : 'Ask Partner assistant'} relationship="label">
             <Button
+              ref={assistantTriggerRef}
+              data-bidi-id="assistant-launcher"
               appearance="subtle"
-              className={mergeClasses(!active && s.onNavyIcon, active ? s.askActive : s.askOnNavy)}
+              className={mergeClasses(!active && s.onNavyIcon, active ? s.askActive : s.askOnNavy, 'relative')}
               icon={<AssistantIcon size={20} />}
               onClick={() => openChat(q || undefined)}
-            />
+            >
+              {unreadAnswer && (
+                <span
+                  aria-hidden="true"
+                  className="absolute end-0 top-0 h-2 w-2 rounded-full"
+                  style={{ backgroundColor: tokens.colorPaletteDarkOrangeBorderActive }}
+                />
+              )}
+            </Button>
           </Tooltip>
         }
       </div>
@@ -1023,9 +1062,14 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
         <AssistantChat
           key={sessionKey}
           mode={chatMode}
-          onModeChange={setChatMode}
+          onModeChange={next => {
+            if (next === 'closed') setQuery('')
+            setChatMode(next)
+          }}
           turns={turns}
           setTurns={setTurns}
+          onRestoreFocus={restoreAssistantFocus}
+          onUnreadChange={setUnreadAnswer}
           onBack={() => {
             setChatMode('closed')
             open()
@@ -1035,6 +1079,24 @@ export function GlobalSearch({ active, onActiveChange }: { active: boolean; onAc
           onOpenItem={openItemFromChat}
         />
       }
+      {chatMode === 'closed' && !modalOpen && (
+        <Portal>
+          <Tooltip content={unreadAnswer ? 'Open Partner assistant, new answer' : 'Open Partner assistant'} relationship="label">
+            <Button
+              ref={fabRef}
+              appearance="primary"
+              className={s.assistantFab}
+              style={{ '--fab-inset': `${bottomInset}px` } as CSSProperties}
+              icon={<AssistantIcon size={24} />}
+              onClick={() => {
+                setFocusLauncher('fab')
+                close()
+                setChatMode('panel')
+              }}
+            />
+          </Tooltip>
+        </Portal>
+      )}
     </div>
   )
 }

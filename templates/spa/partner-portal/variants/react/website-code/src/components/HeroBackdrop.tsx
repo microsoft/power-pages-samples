@@ -7,6 +7,8 @@
  * protects the contrast of the hero copy.
  */
 
+import { useDocumentDirection } from '../hooks/useDocumentDirection'
+
 type Node = { x: number; y: number; r: number; hub?: boolean }
 
 const NODES: Node[] = [
@@ -32,14 +34,43 @@ const NODES: Node[] = [
 
 /** Index pairs into NODES. A partner mesh, not a radial hub-and-spoke. */
 const EDGES: [number, number][] = [
-  [0, 1], [1, 2], [2, 3], [0, 4], [4, 5], [5, 1], [5, 10], [2, 6],
-  [6, 7], [3, 7], [7, 8], [4, 9], [9, 10], [10, 11], [6, 11], [11, 12],
-  [8, 12], [9, 13], [13, 14], [14, 11], [14, 15], [15, 12], [13, 16], [3, 17], [17, 8],
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [0, 4],
+  [4, 5],
+  [5, 1],
+  [5, 10],
+  [2, 6],
+  [6, 7],
+  [3, 7],
+  [7, 8],
+  [4, 9],
+  [9, 10],
+  [10, 11],
+  [6, 11],
+  [11, 12],
+  [8, 12],
+  [9, 13],
+  [13, 14],
+  [14, 11],
+  [14, 15],
+  [15, 12],
+  [13, 16],
+  [3, 17],
+  [17, 8],
 ]
 
 export default function HeroBackdrop() {
+  const direction = useDocumentDirection()
   return (
-    <div aria-hidden="true" className="absolute inset-0 overflow-hidden" style={{ pointerEvents: 'none' }}>
+    // Mirror the decorative canvas and scrim together, without reflecting any text or photograph.
+    <div
+      data-bidi-id="hero-canvas"
+      aria-hidden="true"
+      className="absolute inset-0 overflow-hidden"
+      style={{ pointerEvents: 'none', transform: direction === 'rtl' ? 'scaleX(-1)' : undefined }}
+    >
       {/* Hairline grid: 88px cells, the Swiss substrate */}
       <div
         className="absolute inset-0"
@@ -58,6 +89,7 @@ export default function HeroBackdrop() {
         className="absolute"
         style={{
           top: '-18%',
+          /* bidi-physical: This glow uses fixed artwork coordinates inside the canvas that mirrors as one asset; verify=ltr,rtl */
           right: '-12%',
           width: '68%',
           height: '92%',
@@ -68,6 +100,7 @@ export default function HeroBackdrop() {
         className="absolute"
         style={{
           bottom: '-28%',
+          /* bidi-physical: This glow uses fixed artwork coordinates inside the canvas that mirrors as one asset; verify=ltr,rtl */
           left: '-10%',
           width: '52%',
           height: '70%',
@@ -83,6 +116,7 @@ export default function HeroBackdrop() {
         fill="none"
         style={{
           top: 0,
+          /* bidi-physical: The mesh keeps its canvas coordinates while the complete artwork mirrors in RTL; verify=ltr,rtl */
           right: 0,
           height: '100%',
           width: '62%',
@@ -98,30 +132,27 @@ export default function HeroBackdrop() {
         </g>
 
         {NODES.map((node, i) =>
-          node.hub
-            ? (
-              <g key={i}>
-                <circle
-                  className="hero-node-pulse"
-                  cx={node.x}
-                  cy={node.y}
-                  r={node.r * 3.2}
-                  fill="#006C70"
-                  fillOpacity="0.14"
-                  style={{ animationDelay: `${i * 0.45}s` }}
-                />
-                <circle cx={node.x} cy={node.y} r={node.r} fill="#8BD3D4" />
-              </g>
-            )
-            : <circle key={i} cx={node.x} cy={node.y} r={node.r} fill="white" fillOpacity="0.22" />,
+          node.hub ? (
+            <g key={i}>
+              <circle
+                className="hero-node-pulse"
+                cx={node.x}
+                cy={node.y}
+                r={node.r * 3.2}
+                fill="#006C70"
+                fillOpacity="0.14"
+                style={{ animationDelay: `${i * 0.45}s` }}
+              />
+              <circle cx={node.x} cy={node.y} r={node.r} fill="#8BD3D4" />
+            </g>
+          ) : (
+            <circle key={i} cx={node.x} cy={node.y} r={node.r} fill="white" fillOpacity="0.22" />
+          ),
         )}
       </svg>
 
       {/* Copy scrim: keeps the headline and stats at full contrast */}
-      <div
-        className="absolute inset-0"
-        style={{ background: 'linear-gradient(to top, rgba(20,45,64,0.82) 0%, rgba(20,45,64,0.5) 14%, transparent 32%)' }}
-      />
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(20,45,64,0.82) 0%, rgba(20,45,64,0.5) 14%, transparent 32%)' }} />
       <div
         className="absolute inset-0 hidden md:block"
         style={{ background: 'linear-gradient(to right, #142D40 0%, rgba(20,45,64,0.92) 26%, rgba(20,45,64,0.45) 54%, transparent 76%)' }}

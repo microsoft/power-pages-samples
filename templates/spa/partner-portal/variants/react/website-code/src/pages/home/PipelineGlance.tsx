@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useRoutePreload } from '../../hooks/useRoutePreload'
 import {
@@ -17,6 +17,7 @@ import {
   TableHeaderCell,
   TableRow,
   ToggleButton,
+  Tooltip,
   makeStyles,
   mergeClasses,
   shorthands,
@@ -24,11 +25,21 @@ import {
 } from '@fluentui/react-components'
 import { Warning16Regular } from '@fluentui/react-icons'
 import type { DealRegistration, Opportunity } from '../../data/types'
-import { formatCompactCurrency, formatCurrency } from '../../lib/format'
+import { formatCompactCurrency, formatCurrency, formatNumber, formatPercent } from '../../lib/format'
 import { AppLink } from '../../components/ui'
 import { useElementWidth } from '../../components/charts'
 import { BADGE_WARNING_FG } from '../../theme/fluentTheme'
-import { CLOSE_PERIODS, readableOn, registrationBreakdown, seriesFill, statusBreakdown, statusHref, type ClosePeriod, type Slice, type StatusSlice } from './pipeline'
+import {
+  CLOSE_PERIODS,
+  readableOn,
+  registrationBreakdown,
+  seriesFill,
+  statusBreakdown,
+  statusHref,
+  type ClosePeriod,
+  type Slice,
+  type StatusSlice,
+} from './pipeline'
 
 export interface GlanceFigure {
   label: string
@@ -44,8 +55,8 @@ type Measure = 'revenue' | 'count'
 const MIDDOT = '\u00B7'
 /** Matches `groups` gap (spacingHorizontalM). */
 const GROUP_GAP = 12
-const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const pct = (part: number, whole: number) => formatPercent(whole > 0 ? part / whole : 0)
+const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`
 
 const useStyles = makeStyles({
   card: { ...shorthands.padding('0'), rowGap: '0', minWidth: 0 },
@@ -61,13 +72,14 @@ const useStyles = makeStyles({
   sub: { display: 'block', margin: 0, color: tokens.colorNeutralForeground2 },
   period: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: tokens.spacingHorizontalS,
     marginInlineStart: 'auto',
     '@media (max-width: 639.98px)': { marginInlineStart: 0, width: '100%', '& .fui-Select': { flex: 1 } },
   },
   periodLabel: { color: tokens.colorNeutralForeground2, whiteSpace: 'nowrap' },
-  select: { minWidth: '11rem' },
+  select: { minWidth: 'min(11rem, 100%)', maxWidth: '100%' },
   body: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
@@ -103,6 +115,7 @@ const useStyles = makeStyles({
     borderBottom: `${tokens.strokeWidthThick} solid ${tokens.colorNeutralForeground1}`,
   },
   groupLabelClosed: { borderBottomColor: tokens.colorNeutralStroke1, '& > :first-child': { color: tokens.colorNeutralForeground2 } },
+  groupValue: { minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' },
   groupHint: { color: tokens.colorNeutralForeground2 },
   stack: { position: 'relative', display: 'flex', height: '40px' },
   stackSlim: { height: '24px' },
@@ -120,32 +133,33 @@ const useStyles = makeStyles({
     borderInlineEndWidth: tokens.strokeWidthThick,
     borderInlineEndStyle: 'solid',
     borderInlineEndColor: tokens.colorNeutralBackground1,
-    transitionProperty: 'opacity',
+    transitionProperty: 'filter',
     transitionDuration: tokens.durationFaster,
     ':first-child': { borderStartStartRadius: tokens.borderRadiusMedium, borderEndStartRadius: tokens.borderRadiusMedium },
     ':last-child': { borderInlineEndWidth: 0, borderStartEndRadius: tokens.borderRadiusMedium, borderEndEndRadius: tokens.borderRadiusMedium },
     '@media (forced-colors: active)': { forcedColorAdjust: 'none' },
   },
   segLink: { cursor: 'pointer' },
-  segDim: { opacity: 0.3 },
+  segDim: { filter: 'grayscale(1)' },
   segText: { ...shorthands.padding(0, tokens.spacingHorizontalXS), overflow: 'hidden', textOverflow: 'ellipsis' },
   segTextHatched: { borderRadius: tokens.borderRadiusSmall },
   tip: {
-    position: 'absolute',
-    top: `calc(100% + ${tokens.spacingVerticalS})`,
-    zIndex: 2,
-    transform: 'translateX(-50%)',
     display: 'flex',
     flexDirection: 'column',
     ...shorthands.padding(tokens.spacingVerticalS, tokens.spacingHorizontalM),
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1,
     boxShadow: tokens.shadow16,
-    whiteSpace: 'nowrap',
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
     pointerEvents: 'none',
   },
   help: { display: 'block', margin: 0, marginTop: tokens.spacingVerticalS, color: tokens.colorNeutralForeground2 },
-  regs: { marginTop: tokens.spacingVerticalXL, paddingTop: tokens.spacingVerticalL, borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` },
+  regs: {
+    marginTop: tokens.spacingVerticalXL,
+    paddingTop: tokens.spacingVerticalL,
+    borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+  },
   regLegend: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -167,6 +181,7 @@ const useStyles = makeStyles({
   empty: { display: 'block', margin: 0, color: tokens.colorNeutralForeground2 },
   legendCell: { paddingInlineStart: 0, whiteSpace: 'nowrap' },
   legend: { tableLayout: 'auto', alignSelf: 'start' },
+  legendWrap: { minWidth: 0, maxWidth: '100%', overflowX: 'auto', alignSelf: 'start' },
   num: { textAlign: 'end', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
   numHead: { textAlign: 'end', '& .fui-TableHeaderCell__button': { justifyContent: 'flex-end' } },
   groupRow: { borderBottom: 'none', ':hover': { backgroundColor: 'transparent' } },
@@ -211,7 +226,12 @@ const useStyles = makeStyles({
     ':hover .figure-label': { textDecorationLine: 'underline' },
   },
   figureLabel: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground2 },
-  figureValue: { fontSize: tokens.fontSizeBase500, lineHeight: tokens.lineHeightBase500, fontWeight: tokens.fontWeightSemibold, fontVariantNumeric: 'tabular-nums' },
+  figureValue: {
+    fontSize: tokens.fontSizeBase500,
+    lineHeight: tokens.lineHeightBase500,
+    fontWeight: tokens.fontWeightSemibold,
+    fontVariantNumeric: 'tabular-nums',
+  },
   figureHint: { color: tokens.colorNeutralForeground2 },
   warnText: { color: BADGE_WARNING_FG },
 })
@@ -233,9 +253,14 @@ export function PipelineGlance({
   const id = useId()
   const [measure, setMeasure] = useState<Measure>('revenue')
   const [hovered, setHovered] = useState<string | null>(null)
+  const [tooltipTarget, setTooltipTarget] = useState<HTMLElement | null>(null)
+  const onHover = (name: string | null, target?: HTMLElement) => {
+    setHovered(name)
+    setTooltipTarget(target ?? null)
+  }
   const slices = statusBreakdown(rows)
   const value = (s: Slice) => (measure === 'revenue' ? s.revenue : s.count)
-  const fmt = (n: number) => (measure === 'revenue' ? formatCompactCurrency(n) : String(n))
+  const fmt = (n: number) => (measure === 'revenue' ? formatCompactCurrency(n) : formatNumber(n))
   const total = slices.reduce((a, s) => a + value(s), 0)
   const totalRevenue = slices.reduce((a, s) => a + s.revenue, 0)
   const totalCount = slices.reduce((a, s) => a + s.count, 0)
@@ -281,7 +306,7 @@ export function PipelineGlance({
                   </ToggleButton>
                 </span>
               </span>
-              <Body1Strong className={styles.nowrap}>
+              <Body1Strong className={styles.groupValue}>
                 {measure === 'revenue' ? `${formatCompactCurrency(totalRevenue)} total` : plural(totalCount, 'opportunity', 'opportunities')}
               </Body1Strong>
             </div>
@@ -290,14 +315,22 @@ export function PipelineGlance({
                 No opportunities {phrase}. Choose another close date range.
               </Body1>
             ) : (
-              <StatusBar slices={slices} value={value} fmt={fmt} total={total} hovered={hovered} onHover={setHovered} period={period} measure={measure} />
+              <StatusBar
+                slices={slices}
+                value={value}
+                fmt={fmt}
+                total={total}
+                hovered={hovered}
+                onHover={onHover}
+                tooltipTarget={tooltipTarget}
+                period={period}
+                measure={measure}
+              />
             )}
             <RegistrationBar regs={regs} />
           </div>
 
-          {slices.length > 0 && (
-            <StatusLegend slices={slices} measure={measure} hovered={hovered} onHover={setHovered} period={period} />
-          )}
+          {slices.length > 0 && <StatusLegend slices={slices} measure={measure} hovered={hovered} onHover={onHover} period={period} />}
         </div>
 
         <FigureStrip figures={figures} label="Pipeline summary" />
@@ -313,7 +346,11 @@ export function PipelineGlance({
 export function FigureStrip({ figures, label, standalone = false }: { figures: GlanceFigure[]; label: string; standalone?: boolean }) {
   const styles = useStyles()
   return (
-    <ul aria-label={label} className={mergeClasses(styles.figures, standalone && styles.figuresStandalone)} style={{ ['--figure-count' as string]: figures.length }}>
+    <ul
+      aria-label={label}
+      className={mergeClasses(styles.figures, standalone && styles.figuresStandalone)}
+      style={{ ['--figure-count' as string]: figures.length }}
+    >
       {figures.map((f, i) => {
         const content = (
           <>
@@ -326,8 +363,17 @@ export function FigureStrip({ figures, label, standalone = false }: { figures: G
           </>
         )
         return (
-          <li key={f.label} className={mergeClasses(styles.figure, f.warn && styles.figureWarn, figures.length % 2 === 1 && i === figures.length - 1 && styles.figureWide)}>
-            {f.to ? <AppLink to={f.to} className={mergeClasses(styles.figureBody, styles.figureLink)}>{content}</AppLink> : <div className={styles.figureBody}>{content}</div>}
+          <li
+            key={f.label}
+            className={mergeClasses(styles.figure, f.warn && styles.figureWarn, figures.length % 2 === 1 && i === figures.length - 1 && styles.figureWide)}
+          >
+            {f.to ? (
+              <AppLink to={f.to} className={mergeClasses(styles.figureBody, styles.figureLink)}>
+                {content}
+              </AppLink>
+            ) : (
+              <div className={styles.figureBody}>{content}</div>
+            )}
           </li>
         )
       })}
@@ -343,6 +389,7 @@ function StatusBar({
   hovered,
   onHover,
   period,
+  tooltipTarget,
   measure,
 }: {
   slices: StatusSlice[]
@@ -350,7 +397,8 @@ function StatusBar({
   fmt: (n: number) => string
   total: number
   hovered: string | null
-  onHover: (name: string | null) => void
+  onHover: (name: string | null, target?: HTMLElement) => void
+  tooltipTarget: HTMLElement | null
   period: ClosePeriod
   measure: Measure
 }) {
@@ -370,50 +418,52 @@ function StatusBar({
 
   return (
     <>
-      <div ref={ref} role="img" aria-label={`Opportunities by ${measure === 'revenue' ? 'estimated revenue' : 'count'}. ${summary}.`} className={styles.groups}>
+      <div
+        ref={ref}
+        role="group"
+        aria-label={`Opportunities by ${measure === 'revenue' ? 'estimated revenue' : 'count'}. ${summary}.`}
+        className={styles.groups}
+      >
         {groups.map(g => (
-            <div key={g.name} className={styles.group} style={{ flexGrow: g.sum }}>
-              <div className={mergeClasses(styles.groupLabel, g.name === 'Closed' && styles.groupLabelClosed)}>
-                <Body1Strong className={styles.nowrap}>
-                  {g.name} {MIDDOT} {fmt(g.sum)}
-                </Body1Strong>
-                <Caption1 className={styles.groupHint}>
-                  {pct(g.sum, total)}% {MIDDOT} {g.hint}
-                </Caption1>
-              </div>
-              <div className={styles.stack}>
-                {g.items.map(s => (
-                  <Segment
-                    key={s.name}
-                    color={s.color}
-                    hatched={s.hatched}
-                    width={(value(s) / g.sum) * 100}
-                    label={fits(value(s)) ? fmt(value(s)) : ''}
-                    dim={!!hovered && hovered !== s.name}
-                    onEnter={() => onHover(s.name)}
-                    onLeave={() => onHover(null)}
-                    to={statusHref(s.name, period)}
-                  />
-                ))}
-                {g.items.map(s => {
-                  if (hovered !== s.name) return null
-                  const before = g.items.slice(0, g.items.indexOf(s)).reduce((a, x) => a + value(x), 0)
-                  const left = Math.min(85, Math.max(15, ((before + value(s) / 2) / g.sum) * 100))
-                  return (
-                    <span key="tip" className={styles.tip} style={{ left: `${left}%` }}>
+          <div key={g.name} className={styles.group} style={{ flexGrow: g.sum }}>
+            <div className={mergeClasses(styles.groupLabel, g.name === 'Closed' && styles.groupLabelClosed)}>
+              <Body1Strong className={styles.nowrap}>
+                {g.name} {MIDDOT} {fmt(g.sum)}
+              </Body1Strong>
+              <Caption1 className={styles.groupHint}>
+                {pct(g.sum, total)} {MIDDOT} {g.hint}
+              </Caption1>
+            </div>
+            <div className={styles.stack}>
+              {g.items.map(s => (
+                <Segment
+                  key={s.name}
+                  color={s.color}
+                  hatched={s.hatched}
+                  width={(value(s) / g.sum) * 100}
+                  label={fits(value(s)) ? fmt(value(s)) : ''}
+                  dim={!!hovered && hovered !== s.name}
+                  onEnter={target => onHover(s.name, target)}
+                  onLeave={() => onHover(null)}
+                  to={statusHref(s.name, period)}
+                  showTooltip={hovered === s.name}
+                  tooltipTarget={tooltipTarget}
+                  tooltip={
+                    <>
                       <Caption1Strong>
                         <span className={styles.swatch} style={seriesFill(s.color, s.hatched)} />
                         {s.name}
                       </Caption1Strong>
                       <Body1Strong>{formatCurrency(s.revenue)}</Body1Strong>
                       <Caption1>
-                        {plural(s.count, 'opportunity', 'opportunities')} {MIDDOT} {pct(s.revenue, totalRevenue)}% of revenue
+                        {plural(s.count, 'opportunity', 'opportunities')} {MIDDOT} {pct(s.revenue, totalRevenue)} of revenue
                       </Caption1>
-                    </span>
-                  )
-                })}
-              </div>
+                    </>
+                  }
+                />
+              ))}
             </div>
+          </div>
         ))}
       </div>
       <Caption1 as="p" className={styles.help}>
@@ -433,30 +483,63 @@ function Segment({
   onLeave,
   slim,
   to,
+  tooltip,
+  showTooltip,
+  tooltipTarget,
 }: {
   color: string
   hatched?: boolean
   width: number
   label: ReactNode
   dim?: boolean
-  onEnter?: () => void
+  onEnter?: (target: HTMLElement) => void
   onLeave?: () => void
   slim?: boolean
   to?: string
+  tooltip?: ReactNode
+  showTooltip?: boolean
+  tooltipTarget?: HTMLElement | null
 }) {
   const styles = useStyles()
   const props = {
     className: mergeClasses(styles.seg, !!to && styles.segLink, dim && styles.segDim, slim && styles.stackSlim),
     style: { width: `${width}%`, ...seriesFill(color, hatched), color: readableOn(color) },
-    onMouseEnter: onEnter,
+    onMouseEnter: (event: MouseEvent<HTMLElement>) => onEnter?.(event.currentTarget),
     onMouseLeave: onLeave,
   }
   const preload = useRoutePreload()
   const content = label && (
-    <span className={mergeClasses(styles.segText, hatched && styles.segTextHatched)} style={hatched ? { backgroundColor: color } : undefined}>{label}</span>
+    <span className={mergeClasses(styles.segText, hatched && styles.segTextHatched)} style={hatched ? { backgroundColor: color } : undefined}>
+      {label}
+    </span>
   )
   // The equivalent, fully labelled keyboard links are in the adjacent status table.
-  return to ? <Link {...props} {...preload(to)} to={to} tabIndex={-1} aria-hidden="true">{content}</Link> : <span {...props}>{content}</span>
+  const segment = to ? (
+    <Link {...props} {...preload(to)} to={to} tabIndex={-1} aria-hidden="true">
+      {content}
+    </Link>
+  ) : (
+    <span {...props}>{content}</span>
+  )
+  return tooltip ? (
+    <Tooltip
+      content={{
+        children: (
+          <div data-bidi-id="pipeline-tooltip" className="flex min-w-0 flex-col">
+            {tooltip}
+          </div>
+        ),
+        className: styles.tip,
+      }}
+      relationship="inaccessible"
+      visible={showTooltip}
+      positioning={{ position: 'below', align: 'center', offset: 8, target: tooltipTarget ?? undefined }}
+    >
+      {segment}
+    </Tooltip>
+  ) : (
+    segment
+  )
 }
 
 function RegistrationBar({ regs }: { regs: DealRegistration[] }) {
@@ -475,9 +558,20 @@ function RegistrationBar({ regs }: { regs: DealRegistration[] }) {
         </Body1>
       ) : (
         <>
-          <div role="img" aria-label={`Deal registrations by status: ${slices.map(s => `${s.name} ${s.count}`).join(', ')}`} className={mergeClasses(styles.stack, styles.stackSlim)}>
+          <div
+            role="img"
+            aria-label={`Deal registrations by status: ${slices.map(s => `${s.name} ${formatNumber(s.count)}`).join(', ')}`}
+            className={mergeClasses(styles.stack, styles.stackSlim)}
+          >
             {slices.map(s => (
-              <Segment key={s.name} color={s.color} hatched={s.hatched} width={(s.count / total) * 100} label={s.count / total >= 0.08 ? s.count : ''} slim />
+              <Segment
+                key={s.name}
+                color={s.color}
+                hatched={s.hatched}
+                width={(s.count / total) * 100}
+                label={s.count / total >= 0.08 ? formatNumber(s.count) : ''}
+                slim
+              />
             ))}
           </div>
           <ul aria-label="Deal registration statuses" className={styles.regLegend}>
@@ -485,7 +579,7 @@ function RegistrationBar({ regs }: { regs: DealRegistration[] }) {
               <li key={s.name}>
                 <Caption1 className={s.name === 'Expiring' ? styles.regWarn : undefined}>
                   <span aria-hidden="true" className={styles.swatch} style={seriesFill(s.color, s.hatched)} />
-                  {s.name} {s.count}
+                  {s.name} {formatNumber(s.count)}
                 </Caption1>
               </li>
             ))}
@@ -506,7 +600,7 @@ function StatusLegend({
   slices: StatusSlice[]
   measure: Measure
   hovered: string | null
-  onHover: (name: string | null) => void
+  onHover: (name: string | null, target?: HTMLElement) => void
   period: ClosePeriod
 }) {
   const styles = useStyles()
@@ -515,61 +609,63 @@ function StatusLegend({
   const share = (s: Slice) => (measure === 'revenue' ? pct(s.revenue, totalRevenue) : pct(s.count, totalCount))
   const group = (open: boolean) => slices.filter(s => s.open === open)
   return (
-    <Table size="small" className={styles.legend}>
-      <caption className="sr-only">Opportunities by status</caption>
-      <TableHeader>
-        <TableRow>
-          <TableHeaderCell scope="col" className={styles.legendCell}>
-            Status
-          </TableHeaderCell>
-          <TableHeaderCell scope="col" className={styles.numHead}>
-            Revenue
-          </TableHeaderCell>
-          <TableHeaderCell scope="col" className={styles.numHead}>
-            Count
-          </TableHeaderCell>
-          <TableHeaderCell scope="col" className={styles.numHead}>
-            Share
-          </TableHeaderCell>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {[true, false].map(open =>
-          group(open).length === 0
-            ? null
-            : [
-                <TableRow key={open ? 'open' : 'closed'} className={styles.groupRow}>
-                  <TableCell colSpan={4} className={mergeClasses(styles.legendCell, styles.groupCell)}>
-                    <Caption1Strong>{open ? 'Open' : 'Closed'}</Caption1Strong>
-                  </TableCell>
-                </TableRow>,
-                ...group(open).map(s => (
-                  <TableRow
-                    key={s.name}
-                    className={hovered === s.name ? styles.rowHl : undefined}
-                    onMouseEnter={() => onHover(s.name)}
-                    onMouseLeave={() => onHover(null)}
-                    onFocus={() => onHover(s.name)}
-                    onBlur={() => onHover(null)}
-                  >
-                    <TableCell className={styles.legendCell}>
-                      <span aria-hidden="true" className={styles.swatch} style={seriesFill(s.color, s.hatched)} />
-                      <AppLink to={statusHref(s.name, period)}>{s.name}</AppLink>
+    <div className={styles.legendWrap} role="region" aria-label="Opportunities by status" tabIndex={0}>
+      <Table size="small" className={styles.legend}>
+        <caption className="sr-only">Opportunities by status</caption>
+        <TableHeader>
+          <TableRow>
+            <TableHeaderCell scope="col" className={styles.legendCell}>
+              Status
+            </TableHeaderCell>
+            <TableHeaderCell scope="col" className={styles.numHead}>
+              Revenue
+            </TableHeaderCell>
+            <TableHeaderCell scope="col" className={styles.numHead}>
+              Count
+            </TableHeaderCell>
+            <TableHeaderCell scope="col" className={styles.numHead}>
+              Share
+            </TableHeaderCell>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {[true, false].map(open =>
+            group(open).length === 0
+              ? null
+              : [
+                  <TableRow key={open ? 'open' : 'closed'} className={styles.groupRow}>
+                    <TableCell colSpan={4} className={mergeClasses(styles.legendCell, styles.groupCell)}>
+                      <Caption1Strong>{open ? 'Open' : 'Closed'}</Caption1Strong>
                     </TableCell>
-                    <TableCell className={styles.num}>{formatCompactCurrency(s.revenue)}</TableCell>
-                    <TableCell className={styles.num}>{s.count}</TableCell>
-                    <TableCell className={styles.num}>{share(s)}%</TableCell>
-                  </TableRow>
-                )),
-              ],
-        )}
-        <TableRow className={styles.totalRow}>
-          <TableCell className={styles.legendCell}>Total</TableCell>
-          <TableCell className={styles.num}>{formatCompactCurrency(totalRevenue)}</TableCell>
-          <TableCell className={styles.num}>{totalCount}</TableCell>
-          <TableCell className={styles.num}>100%</TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
+                  </TableRow>,
+                  ...group(open).map(s => (
+                    <TableRow
+                      key={s.name}
+                      className={hovered === s.name ? styles.rowHl : undefined}
+                      onMouseEnter={event => onHover(s.name, event.currentTarget)}
+                      onMouseLeave={() => onHover(null)}
+                      onFocus={event => onHover(s.name, event.currentTarget)}
+                      onBlur={() => onHover(null)}
+                    >
+                      <TableCell className={styles.legendCell}>
+                        <span aria-hidden="true" className={styles.swatch} style={seriesFill(s.color, s.hatched)} />
+                        <AppLink to={statusHref(s.name, period)}>{s.name}</AppLink>
+                      </TableCell>
+                      <TableCell className={styles.num}>{formatCompactCurrency(s.revenue)}</TableCell>
+                      <TableCell className={styles.num}>{formatNumber(s.count)}</TableCell>
+                      <TableCell className={styles.num}>{share(s)}</TableCell>
+                    </TableRow>
+                  )),
+                ],
+          )}
+          <TableRow className={styles.totalRow}>
+            <TableCell className={styles.legendCell}>Total</TableCell>
+            <TableCell className={styles.num}>{formatCompactCurrency(totalRevenue)}</TableCell>
+            <TableCell className={styles.num}>{formatNumber(totalCount)}</TableCell>
+            <TableCell className={styles.num}>{formatPercent(1)}</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
   )
 }

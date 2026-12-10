@@ -2,6 +2,7 @@ import { Field, SearchBox, makeStyles } from '@fluentui/react-components'
 import { Button } from '../../components/ui'
 import { FormField, Select } from '../../components/forms'
 import { useSearchParams } from 'react-router-dom'
+import { useDocumentDirection } from '../../hooks/useDocumentDirection'
 
 export type StatusFilter = 'active' | 'inactive' | 'all'
 
@@ -57,10 +58,18 @@ export function ListToolbar({
   onStatus: (s: StatusFilter) => void
 }) {
   const styles = useStyles()
+  const direction = useDocumentDirection()
   return (
     <>
       <Field label={searchLabel} className={styles.search}>
-        <SearchBox id={`${idPrefix}-search`} className={styles.searchBox} value={query} onChange={(_, d) => onQuery(d.value)} />
+        <SearchBox
+          id={`${idPrefix}-search`}
+          root={{ dir: direction }}
+          input={{ dir: query ? 'auto' : direction }}
+          className={styles.searchBox}
+          value={query}
+          onChange={(_, d) => onQuery(d.value)}
+        />
       </Field>
       <FormField id={`${idPrefix}-status`} label="Status" className={styles.status}>
         <Select id={`${idPrefix}-status`} value={status} options={STATUS_OPTIONS} onChange={e => onStatus(e.target.value as StatusFilter)} />

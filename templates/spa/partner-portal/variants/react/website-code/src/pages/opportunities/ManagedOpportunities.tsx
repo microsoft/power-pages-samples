@@ -1,4 +1,5 @@
 import { useDeferredValue } from 'react'
+import { useDocumentDirection } from '../../hooks/useDocumentDirection'
 import { Field, SearchBox, Select, Text, ToggleButton, makeStyles, mergeClasses, shorthands, tokens } from '@fluentui/react-components'
 import { Add20Regular, ArrowDownload20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
@@ -8,7 +9,7 @@ import { createdOnColumn } from '../../components/createdOnColumn'
 import { AppLink, Button, ButtonLink, PageHeader, StatusBadge, Tabs } from '../../components/ui'
 import type { Opportunity } from '../../data/types'
 import { managedOpportunities } from '../../lib/access'
-import { CURRENCY, formatCurrency, formatDate, formatDateNumeric } from '../../lib/format'
+import { CURRENCY, formatCurrency, formatDate, formatDateNumeric, formatNumber } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { InlineFeedback } from '../../components/InlineFeedback'
 import { useInlineFeedback } from '../../hooks/useInlineFeedback'
@@ -53,7 +54,7 @@ const useStyles = makeStyles({
   searchLabel: { fontWeight: tokens.fontWeightSemibold },
   search: { width: '100%', maxWidth: '100%' },
   filters: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS },
-  filter: { minWidth: 'auto' },
+  filter: { minWidth: 0, maxWidth: '100%', whiteSpace: 'normal' },
   filterOn: {
     backgroundColor: tokens.colorBrandBackground2,
     color: tokens.colorBrandForeground2,
@@ -85,9 +86,13 @@ const useStyles = makeStyles({
 
 export default function ManagedOpportunities() {
   const styles = useStyles()
+  const direction = useDocumentDirection()
   const { db, session, mode } = useApp()
   const sellerId = session.role === 'partner-seller' ? session.contact?.id : undefined
-  const load = useLiveLoad('opps:managed', asLoad(signal => loadOpportunityListFresh('managed', sellerId, signal)))
+  const load = useLiveLoad(
+    'opps:managed',
+    asLoad(signal => loadOpportunityListFresh('managed', sellerId, signal)),
+  )
   const { params, update, setQuery, navigation } = useOpportunityList()
   const createTo = withListQuery(OPP_ROUTES.create, params)
   const viewParam = params.get('view')
@@ -126,7 +131,9 @@ export default function ManagedOpportunities() {
     sortValue: o => o.topic,
     render: o => (
       <>
-        <AppLink to={withListQuery(detailsRoute(o), params)} inline>{o.topic}</AppLink>
+        <AppLink to={withListQuery(detailsRoute(o), params)} inline>
+          {o.topic}
+        </AppLink>
         {view === 'combined' && o.collaboration && <small className="block text-muted">Shared opportunity</small>}
         {o.referenceCode && <small className="block text-muted font-mono">{o.referenceCode}</small>}
       </>
@@ -136,7 +143,13 @@ export default function ManagedOpportunities() {
   const base: Column<Opportunity>[] = [
     topic,
     { key: 'customer', header: 'Potential customer', sortValue: o => accountName(db, o.customerId), render: o => accountName(db, o.customerId) },
-    { key: 'revenue', header: 'Estimated revenue', sortValue: o => o.estRevenue, render: o => <Numeric>{formatCurrency(o.estRevenue)}</Numeric>, className: 'text-right' },
+    {
+      key: 'revenue',
+      header: 'Estimated revenue',
+      sortValue: o => o.estRevenue,
+      render: o => <Numeric>{formatCurrency(o.estRevenue)}</Numeric>,
+      className: 'text-right',
+    },
     { key: 'close', header: 'Estimated close date', sortValue: o => o.estCloseDate, render: o => formatDate(o.estCloseDate) },
     statusColumn,
   ]
@@ -173,7 +186,9 @@ export default function ManagedOpportunities() {
       return r
     })
     downloadCsv(`${viewLabels[view]} opportunities.csv`, header, data)
-    exported.show(`Exported ${rows.length} ${statusLabel === 'All' ? '' : `${statusLabel.toLowerCase()} `}${viewName} ${rows.length === 1 ? 'opportunity' : 'opportunities'} to CSV.`)
+    exported.show(
+      `Exported ${formatNumber(rows.length)} ${statusLabel === 'All' ? '' : `${statusLabel.toLowerCase()} `}${viewName} ${rows.length === 1 ? 'opportunity' : 'opportunities'} to CSV.`,
+    )
   }
 
   const empty = applied.trim()
@@ -212,25 +227,43 @@ export default function ManagedOpportunities() {
         title="Managed opportunities"
         eyebrow="Opportunities"
         breadcrumbs={[{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Managed opportunities' }]}
-        description={view === 'combined'
-          ? 'Deals you can access across managed and collaborative opportunities. Shared deals open in their read-only view.'
-          : view === 'collaborative'
-          ? 'Deals shared with your organization. Open a topic to review the details or add a note; the owning partner manages the deal.'
-          : 'Deals your organization has accepted or created. Open a topic to see its next steps, or choose Collaborative for shared deals.'}
+        description={
+          view === 'combined'
+            ? 'Deals you can access across managed and collaborative opportunities. Shared deals open in their read-only view.'
+            : view === 'collaborative'
+              ? 'Deals shared with your organization. Open a topic to review the details or add a note; the owning partner manages the deal.'
+              : 'Deals your organization has accepted or created. Open a topic to see its next steps, or choose Collaborative for shared deals.'
+        }
         actions={
           <ButtonLink to={createTo} variant="primary" icon={<Add20Regular />}>
             Create opportunity
           </ButtonLink>
         }
       />
-      <PageTour name="Managed opportunities tour" steps={[
-        { title: 'Find the right deal', body: 'Search for a topic, customer name or reference code. Use the status filters to include closed deals, or switch to Collaborative for shared work.', target: 'opp-search' },
-        rows.length === 0 ? { title: 'No matching opportunities', body: 'Try a different search, status or view. Only opportunities available to you appear here.', target: 'opp-worklist' }
-        : { title: view === 'collaborative' ? 'Review a shared opportunity' : 'Open an opportunity', body: view === 'collaborative'
-          ? 'Open the topic to read the shared information and add notes. The owning partner manages the deal.'
-          : 'Open the topic for the customer and close date you need. The record shows its available actions; the Managed opportunities breadcrumb restores this list.',
-          target: 'opp-worklist' },
-      ]} />
+      <PageTour
+        name="Managed opportunities tour"
+        steps={[
+          {
+            title: 'Find the right deal',
+            body: 'Search for a topic, customer name or reference code. Use the status filters to include closed deals, or switch to Collaborative for shared work.',
+            target: 'opp-search',
+          },
+          rows.length === 0
+            ? {
+                title: 'No matching opportunities',
+                body: 'Try a different search, status or view. Only opportunities available to you appear here.',
+                target: 'opp-worklist',
+              }
+            : {
+                title: view === 'collaborative' ? 'Review a shared opportunity' : 'Open an opportunity',
+                body:
+                  view === 'collaborative'
+                    ? 'Open the topic to read the shared information and add notes. The owning partner manages the deal.'
+                    : 'Open the topic for the customer and close date you need. The record shows its available actions; the Managed opportunities breadcrumb restores this list.',
+                target: 'opp-worklist',
+              },
+        ]}
+      />
       <Tabs<View>
         label="Opportunity views"
         value={view}
@@ -241,11 +274,28 @@ export default function ManagedOpportunities() {
           { id: 'combined', label: viewLabels.combined, count: inStatus.length },
         ]}
       />
-      {period.id !== 'all' && <p className="mb-4">Close date: <strong>{period.label}</strong>. <Button size="sm" variant="ghost" onClick={() => update({ period: undefined, page: undefined })}>Show all close dates</Button></p>}
+      {period.id !== 'all' && (
+        <p className="mb-4">
+          Close date: <strong>{period.label}</strong>.{' '}
+          <Button size="sm" variant="ghost" onClick={() => update({ period: undefined, page: undefined })}>
+            Show all close dates
+          </Button>
+        </p>
+      )}
       <div className={styles.toolbar}>
         <div role="search" className={styles.searchField}>
-          <Field label={{ children: 'Search by topic, customer or reference', htmlFor: 'opp-search', className: styles.searchLabel }} hint="Use * as a wildcard, for example Cloud*">
-            <SearchBox id="opp-search" value={query} onChange={(_, data) => setQuery(data.value)} className={styles.search} />
+          <Field
+            label={{ children: 'Search by topic, customer or reference', htmlFor: 'opp-search', className: styles.searchLabel }}
+            hint="Use * as a wildcard, for example Cloud*"
+          >
+            <SearchBox
+              id="opp-search"
+              root={{ dir: direction }}
+              input={{ dir: query ? 'auto' : direction }}
+              value={query}
+              onChange={(_, data) => setQuery(data.value)}
+              className={styles.search}
+            />
           </Field>
         </div>
         <div role="group" aria-labelledby="opp-status-label">
@@ -253,18 +303,33 @@ export default function ManagedOpportunities() {
             Status
           </Text>
           {view === 'combined' ? (
-            <Select aria-labelledby="opp-status-label" value={status} onChange={(_, { value }) => {
-              if (isStatusFilter(value)) updateParams({ status: value })
-            }}>
-              {filters.map(f => <option key={f.id} value={f.id}>{f.label} ({f.count})</option>)}
+            <Select
+              aria-labelledby="opp-status-label"
+              value={status}
+              onChange={(_, { value }) => {
+                if (isStatusFilter(value)) updateParams({ status: value })
+              }}
+            >
+              {filters.map(f => (
+                <option key={f.id} value={f.id}>
+                  {f.label} ({f.count})
+                </option>
+              ))}
             </Select>
-          ) : <div className={styles.filters}>
-            {filters.map(f => (
-              <ToggleButton key={f.id} checked={status === f.id} className={mergeClasses(styles.filter, status === f.id && styles.filterOn)} onClick={() => updateParams({ status: f.id })}>
-                {f.label} ({f.count})
-              </ToggleButton>
-            ))}
-          </div>}
+          ) : (
+            <div className={styles.filters}>
+              {filters.map(f => (
+                <ToggleButton
+                  key={f.id}
+                  checked={status === f.id}
+                  className={mergeClasses(styles.filter, status === f.id && styles.filterOn)}
+                  onClick={() => updateParams({ status: f.id })}
+                >
+                  {f.label} ({f.count})
+                </ToggleButton>
+              ))}
+            </div>
+          )}
         </div>
         <div className={styles.export}>
           <Button onClick={exportCsv} icon={<ArrowDownload20Regular />}>
@@ -274,19 +339,19 @@ export default function ManagedOpportunities() {
         </div>
       </div>
       <span className="sr-only" aria-live="polite">
-        {rows.length} {rows.length === 1 ? 'opportunity' : 'opportunities'} shown
+        {formatNumber(rows.length)} {rows.length === 1 ? 'opportunity' : 'opportunities'} shown
       </span>
       <div id="opp-worklist">
-      <DataTable
-        key={view}
-        caption={`${viewLabels[view]} opportunities, ${statusLabel.toLowerCase()}`}
-        columns={columns}
-        rows={rows}
-        rowKey={o => o.id}
-        initialSort={{ key: 'close', dir: 'asc' }}
-        navigation={navigation}
-        empty={empty}
-      />
+        <DataTable
+          key={view}
+          caption={`${viewLabels[view]} opportunities, ${statusLabel.toLowerCase()}`}
+          columns={columns}
+          rows={rows}
+          rowKey={o => o.id}
+          initialSort={{ key: 'close', dir: 'asc' }}
+          navigation={navigation}
+          empty={empty}
+        />
       </div>
     </Container>
   )

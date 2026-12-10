@@ -1,0 +1,16 @@
+adx_entitypermission_webrole:
+- a83de8fe-a694-496e-a654-e49c34e2ebf6
+- d1bc4702-d965-4d5c-8f6a-ad5e6cbd39f4
+- 3f8e01b2-0b59-4990-9f82-4051540f211b
+append: false
+appendto: false
+create: false
+delete: false
+entitylogicalname: activityparty
+entityname: Access to Assigned Opportunities Portal Comment Senders
+id: 24ab1c73-1911-4e40-9789-8af9f3445851
+parententitypermission: 77065060-e1b2-4d02-8acf-44f612fb916d
+parentrelationship: adx_portalcomment_activity_parties
+read: true
+scope: 756150003
+write: false

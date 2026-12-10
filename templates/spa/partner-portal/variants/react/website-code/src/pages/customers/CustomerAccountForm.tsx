@@ -4,7 +4,7 @@ import { Body1, Caption1, Link as FluentLink, makeStyles, tokens } from '@fluent
 import { Add20Regular, CheckmarkCircle20Regular, Prohibited20Regular, Save20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
 import { useFormGuard } from '../../components/UnsavedChanges'
-import { Alert, AppLink, Button, ButtonLink, PageHeader, Panel, StatusBadge } from '../../components/ui'
+import { Alert, AppLink, Button, ButtonLink, MachineValue, PageHeader, Panel, StatusBadge } from '../../components/ui'
 import { DataTable, type Column } from '../../components/DataTable'
 import { createdOnColumn } from '../../components/createdOnColumn'
 import {
@@ -253,7 +253,14 @@ function AccountEditor({ mode, account, reload }: { mode: 'create' | 'edit'; acc
               <TextInput id="acc-name" value={form.name} maxLength={160} onChange={e => set('name', e.target.value)} />
             </FormField>
             <FormField id="acc-number" label="Account number" optional>
-              <TextInput id="acc-number" value={form.accountNumber} maxLength={20} onChange={e => set('accountNumber', e.target.value)} />
+              <TextInput
+                id="acc-number"
+                value={form.accountNumber}
+                maxLength={20}
+                onChange={e => set('accountNumber', e.target.value)}
+                /* bidi-fixed: The account number is an external system identifier rather than free-form prose; verify=ltr,rtl */
+                dir="ltr"
+              />
             </FormField>
             <FormField id="acc-description" label="Description" optional>
               <TextArea id="acc-description" value={form.description} onChange={e => set('description', e.target.value)} />
@@ -311,11 +318,32 @@ function AccountEditor({ mode, account, reload }: { mode: 'create' | 'edit'; acc
         <FieldList
           hideEmpty
           items={[
-            { label: 'Account number', value: account.accountNumber },
-            { label: 'Phone', value: account.phone && <FluentLink href={`tel:${account.phone}`}>{account.phone}</FluentLink> },
-            { label: 'Email', value: account.email && <FluentLink href={`mailto:${account.email}`}>{account.email}</FluentLink> },
-            { label: 'Fax', value: account.fax },
-            { label: 'Website', value: account.website && <FluentLink href={websiteHref(account.website)}>{account.website}</FluentLink> },
+            { label: 'Account number', value: account.accountNumber && <MachineValue>{account.accountNumber}</MachineValue> },
+            {
+              label: 'Phone',
+              value: account.phone && (
+                <FluentLink href={`tel:${account.phone}`}>
+                  <MachineValue>{account.phone}</MachineValue>
+                </FluentLink>
+              ),
+            },
+            {
+              label: 'Email',
+              value: account.email && (
+                <FluentLink href={`mailto:${account.email}`}>
+                  <MachineValue>{account.email}</MachineValue>
+                </FluentLink>
+              ),
+            },
+            { label: 'Fax', value: account.fax && <MachineValue>{account.fax}</MachineValue> },
+            {
+              label: 'Website',
+              value: account.website && (
+                <FluentLink href={websiteHref(account.website)}>
+                  <MachineValue>{account.website}</MachineValue>
+                </FluentLink>
+              ),
+            },
             {
               label: 'Address',
               value: addressLines(account.address).length ? (

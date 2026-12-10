@@ -2,7 +2,7 @@ import type { Database, Role } from '../data/types'
 import { FAQS } from './program'
 import { visiblePages, type SitePage } from './sitePages'
 import { can, customerAccounts, customerContacts, distributedOpportunities, managedOpportunities, partnerContacts, PARTNER_ROLES, type Session } from './access'
-import { formatCurrency, formatDate, fullName, todayIso } from './format'
+import { formatCurrency, formatDate, formatNumber, fullName, todayIso } from './format'
 
 /**
  * Global search model shared by the mock index (this file) and the live `global-search`
@@ -309,7 +309,7 @@ export function quickActions(role: Role, waitingDistributed: number): SearchActi
       label: 'Review distributed opportunities',
       path: '/opportunities/distributed-opportunities/',
       icon: 'inbox',
-      badge: waitingDistributed ? `${waitingDistributed} waiting` : undefined,
+      badge: waitingDistributed ? `${formatNumber(waitingDistributed)} waiting` : undefined,
       keywords: 'accept decline leads respond',
     })
   if (can(role, 'customer-account:create'))

@@ -1,7 +1,7 @@
 import { Link as FluentLink } from '@fluentui/react-components'
 import { Add20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
-import { AppLink, ButtonLink, PageHeader, StatusBadge } from '../../components/ui'
+import { AppLink, ButtonLink, MachineValue, PageHeader, StatusBadge } from '../../components/ui'
 import { DataTable, type Column } from '../../components/DataTable'
 import { createdOnColumn } from '../../components/createdOnColumn'
 import { useApp } from '../../store/AppStore'
@@ -17,10 +17,13 @@ import { loadCustomerLists } from '../../services/customers'
 
 export default function CustomerContacts() {
   const { db, session, sessionReady } = useApp()
-  const load = useLiveLoad(sessionReady ? `customers:lists:${session.partnerId ?? ''}` : null, asLoad(signal => loadCustomerLists(session.partnerId, signal)))
+  const load = useLiveLoad(
+    sessionReady ? `customers:lists:${session.partnerId ?? ''}` : null,
+    asLoad(signal => loadCustomerLists(session.partnerId, signal)),
+  )
   const { query, setQuery, status, setStatus, showAll } = useCustomerListFilters()
   const accounts = new Map(customerAccounts(db, session).map(a => [a.id, a]))
-  const accountName = (c: Contact) => (c.parentAccountId ? accounts.get(c.parentAccountId)?.name ?? '' : '')
+  const accountName = (c: Contact) => (c.parentAccountId ? (accounts.get(c.parentAccountId)?.name ?? '') : '')
   const all = customerContacts(db, session)
   const rows = all.filter(c => matchesStatus(c.active, status) && matchesQuery(query, fullName(c), c.email))
   const canCreate = can(session.role, 'customer-contact:create')
@@ -49,7 +52,14 @@ export default function CustomerContacts() {
       key: 'email',
       header: 'Email',
       sortValue: c => c.email ?? '',
-      render: c => (c.email ? <FluentLink href={`mailto:${c.email}`}>{c.email}</FluentLink> : '—'),
+      render: c =>
+        c.email ? (
+          <FluentLink href={`mailto:${c.email}`}>
+            <MachineValue>{c.email}</MachineValue>
+          </FluentLink>
+        ) : (
+          '—'
+        ),
     },
     { key: 'phone', header: 'Phone', sortValue: c => c.phone ?? '', render: c => c.phone || '—', className: 'whitespace-nowrap' },
     createdOnColumn<Contact>(),
@@ -89,10 +99,12 @@ export default function CustomerContacts() {
           all.length === 0
             ? {
                 title: 'No customer contacts yet',
-                body: canCreate
-                  ? 'Add the people you work with at each customer account.'
-                  : 'Contacts at your customer accounts will appear here.',
-                action: canCreate ? <ButtonLink to={createContactUrl()} icon={<Add20Regular />}>Create contact</ButtonLink> : undefined,
+                body: canCreate ? 'Add the people you work with at each customer account.' : 'Contacts at your customer accounts will appear here.',
+                action: canCreate ? (
+                  <ButtonLink to={createContactUrl()} icon={<Add20Regular />}>
+                    Create contact
+                  </ButtonLink>
+                ) : undefined,
               }
             : noMatches('contacts', showAll)
         }

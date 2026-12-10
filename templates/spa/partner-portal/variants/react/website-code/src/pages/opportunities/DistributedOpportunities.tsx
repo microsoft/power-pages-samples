@@ -31,15 +31,7 @@ const useStyles = makeStyles({
 })
 
 /** Decline dialog: asks why (required) plus an optional note. Shared with the opportunity summary. */
-export function DeclineDialog({
-  opp,
-  onClose,
-  onDecline,
-}: {
-  opp: Opportunity | null
-  onClose: () => void
-  onDecline: (input: DeclineInput) => unknown
-}) {
+export function DeclineDialog({ opp, onClose, onDecline }: { opp: Opportunity | null; onClose: () => void; onDecline: (input: DeclineInput) => unknown }) {
   const styles = useStyles()
   const { mode } = useApp()
   const [reason, setReason] = useState('')
@@ -137,7 +129,10 @@ export default function DistributedOpportunities() {
   const styles = useStyles()
   const navigate = useNavigate()
   const { db, session, mode } = useApp()
-  const load = useLiveLoad('opps:distributed', asLoad(signal => loadOpportunityListFresh('distributed', undefined, signal)))
+  const load = useLiveLoad(
+    'opps:distributed',
+    asLoad(signal => loadOpportunityListFresh('distributed', undefined, signal)),
+  )
   const { accept, decline } = useDistributedResponse()
   const [accepting, setAccepting] = useState<Opportunity | null>(null)
   const [declining, setDeclining] = useState<Opportunity | null>(null)
@@ -157,14 +152,22 @@ export default function DistributedOpportunities() {
       sortValue: o => o.topic,
       render: o => (
         <>
-          <AppLink to={withListQuery(OPP_ROUTES.summary(o.id), params)} inline>{o.topic}</AppLink>
+          <AppLink to={withListQuery(OPP_ROUTES.summary(o.id), params)} inline>
+            {o.topic}
+          </AppLink>
           {o.referenceCode && <small className="block text-muted font-mono">{o.referenceCode}</small>}
         </>
       ),
     },
     { key: 'expiry', header: 'Respond by', sortValue: o => o.expiryDate ?? '9999', render: o => <ExpiryCell date={o.expiryDate} /> },
     { key: 'customer', header: 'Potential customer', sortValue: o => accountName(db, o.customerId), render: o => accountName(db, o.customerId) },
-    { key: 'revenue', header: 'Estimated revenue', sortValue: o => o.estRevenue, render: o => <Numeric>{formatCurrency(o.estRevenue)}</Numeric>, className: 'text-right' },
+    {
+      key: 'revenue',
+      header: 'Estimated revenue',
+      sortValue: o => o.estRevenue,
+      render: o => <Numeric>{formatCurrency(o.estRevenue)}</Numeric>,
+      className: 'text-right',
+    },
     { key: 'close', header: 'Estimated close date', sortValue: o => o.estCloseDate, render: o => formatDate(o.estCloseDate) },
     createdOnColumn<Opportunity>(),
   ]
@@ -177,53 +180,84 @@ export default function DistributedOpportunities() {
         breadcrumbs={[{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Distributed opportunities' }]}
         description="Open a topic to review the customer need and respond-by date. Accept a lead to move it to Managed, or decline to return it to Zava."
       />
-      <PageTour name="Distributed opportunities tour" steps={[
-        { title: 'Check the response deadline', body: 'Start with Respond by, not the estimated close date. The list initially puts the earliest response deadlines first.', target: 'distributed-list' },
-        rows.length ? { title: 'Review before deciding', body: 'Open a topic to read the customer need and deal summary. Accepting moves it to Managed; declining returns it to Zava. Both actions ask for confirmation.' }
-          : { title: applied.trim() ? 'No matching leads' : 'No response needed', body: applied.trim() ? 'Clear the search to see other leads available to your organization.' : 'Newly distributed leads appear here. Deals you have already accepted are in Managed opportunities.' },
-      ]} />
-      {period.id !== 'all' && <p className="mb-4">Close date: <strong>{period.label}</strong>. <Button size="sm" variant="ghost" onClick={() => update({ period: undefined, page: undefined })}>Show all close dates</Button></p>}
+      <PageTour
+        name="Distributed opportunities tour"
+        steps={[
+          {
+            title: 'Check the response deadline',
+            body: 'Start with Respond by, not the estimated close date. The list initially puts the earliest response deadlines first.',
+            target: 'distributed-list',
+          },
+          rows.length
+            ? {
+                title: 'Review before deciding',
+                body: 'Open a topic to read the customer need and deal summary. Accepting moves it to Managed; declining returns it to Zava. Both actions ask for confirmation.',
+              }
+            : {
+                title: applied.trim() ? 'No matching leads' : 'No response needed',
+                body: applied.trim()
+                  ? 'Clear the search to see other leads available to your organization.'
+                  : 'Newly distributed leads appear here. Deals you have already accepted are in Managed opportunities.',
+              },
+        ]}
+      />
+      {period.id !== 'all' && (
+        <p className="mb-4">
+          Close date: <strong>{period.label}</strong>.{' '}
+          <Button size="sm" variant="ghost" onClick={() => update({ period: undefined, page: undefined })}>
+            Show all close dates
+          </Button>
+        </p>
+      )}
       <Field className="max-w-sm mb-4" label="Search by topic, customer or reference">
         <SearchBox value={query} onChange={(_, data) => setQuery(data.value)} />
       </Field>
       <div id="distributed-list">
-      <DataTable
-        caption="Distributed opportunities"
-        columns={columns}
-        rows={rows}
-        rowKey={o => o.id}
-        initialSort={{ key: 'expiry', dir: 'asc' }}
-        navigation={navigation}
-        empty={applied.trim() ? {
-          title: `No distributed opportunities match "${applied.trim()}"`,
-          action: <Button onClick={() => setQuery('')}>Clear search</Button>,
-        } : {
-          title: 'No opportunities waiting for a response',
-          body: 'When Zava sends your organization a new lead, it appears here for you to accept or decline.',
-          action: (
-            <ButtonLink to={OPP_ROUTES.managed} icon={<Briefcase20Regular />}>
-              Go to managed opportunities
-            </ButtonLink>
-          ),
-        }}
-        actions={o => (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" icon={<Checkmark20Regular />} onClick={() => setAccepting(o)}>
-              Accept<span className="sr-only"> {o.topic}</span>
-            </Button>
-            <Button size="sm" variant="ghost" icon={<Dismiss20Regular />} onClick={() => setDeclining(o)}>
-              Decline<span className="sr-only"> {o.topic}</span>
-            </Button>
-          </div>
-        )}
-      />
+        <DataTable
+          caption="Distributed opportunities"
+          columns={columns}
+          rows={rows}
+          rowKey={o => o.id}
+          initialSort={{ key: 'expiry', dir: 'asc' }}
+          navigation={navigation}
+          empty={
+            applied.trim()
+              ? {
+                  title: `No distributed opportunities match "${applied.trim()}"`,
+                  action: <Button onClick={() => setQuery('')}>Clear search</Button>,
+                }
+              : {
+                  title: 'No opportunities waiting for a response',
+                  body: 'When Zava sends your organization a new lead, it appears here for you to accept or decline.',
+                  action: (
+                    <ButtonLink to={OPP_ROUTES.managed} icon={<Briefcase20Regular />}>
+                      Go to managed opportunities
+                    </ButtonLink>
+                  ),
+                }
+          }
+          actions={o => (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="sm" icon={<Checkmark20Regular />} onClick={() => setAccepting(o)}>
+                Accept<span className="sr-only"> {o.topic}</span>
+              </Button>
+              <Button size="sm" variant="ghost" icon={<Dismiss20Regular />} onClick={() => setDeclining(o)}>
+                Decline<span className="sr-only"> {o.topic}</span>
+              </Button>
+            </div>
+          )}
+        />
       </div>
       <ConfirmDialog
         open={!!accepting}
         title="Accept opportunity"
         message={
           <>
-            Move <Text as="strong" weight="semibold" className={styles.strong}>{accepting?.topic}</Text> to your managed opportunities and open its details.
+            Move{' '}
+            <Text as="strong" weight="semibold" className={styles.strong}>
+              <bdi>{accepting?.topic}</bdi>
+            </Text>{' '}
+            to your managed opportunities and open its details.
           </>
         }
         confirmLabel="Accept opportunity"

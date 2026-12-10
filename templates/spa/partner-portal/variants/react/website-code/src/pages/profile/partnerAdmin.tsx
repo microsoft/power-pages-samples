@@ -5,7 +5,7 @@ import { Body1, Caption1, Field, Radio, RadioGroup, Text, makeStyles, tokens } f
 import { Checkmark20Regular, Copy20Regular, PersonAdd20Regular } from '@fluentui/react-icons'
 import { ConfirmDialog, Modal, useConfirmationButtonStyles } from '../../components/Modal'
 import { FormPanel } from '../../components/FormPanel'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Button, MachineValue } from '../../components/ui'
 import { FormField, PHONE_HINT, TextInput, ValidationSummary, fieldErrors, requiredMessage, type FormError } from '../../components/forms'
 import { fullName, newId, todayIso } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
@@ -147,36 +147,37 @@ export function useInvitation(refresh?: () => Promise<void>) {
   const copyFeedback = useInlineFeedback()
   const sending = usePendingAction()
 
-  const send = (contact: Contact) => sending.run(async () => {
-    const reason = invitationBlocker(contact)
-    if (reason) {
-      setBlocked({ contact, reason })
-      return
-    }
-    const code = generateInvitationCode()
-    const ok = await perform({
-      mock: d => {
-        const open = d.invitations.filter(i => i.contactId === contact.id && i.status !== 'Redeemed').sort((a, b) => b.sentOn.localeCompare(a.sentOn))[0]
-        if (open) {
-          open.code = code
-          open.status = 'Sent'
-          open.sentOn = todayIso()
-        } else {
-          d.invitations.push({ id: newId('inv'), contactId: contact.id, code, status: 'Sent', sentOn: todayIso() })
-        }
-      },
-      live: () => actions.sendInvitation(contact.id),
-      refresh,
-    })
-    if (!ok) return
-    if (mode === 'live') {
-      notify('The workflow has been initiated.')
-      return
-    }
-    setCopied(false)
-    copyFeedback.clear()
-    setSent({ name: fullName(contact), email: contact.email ?? '', code })
-  }, contact.id)
+  const send = (contact: Contact) =>
+    sending.run(async () => {
+      const reason = invitationBlocker(contact)
+      if (reason) {
+        setBlocked({ contact, reason })
+        return
+      }
+      const code = generateInvitationCode()
+      const ok = await perform({
+        mock: d => {
+          const open = d.invitations.filter(i => i.contactId === contact.id && i.status !== 'Redeemed').sort((a, b) => b.sentOn.localeCompare(a.sentOn))[0]
+          if (open) {
+            open.code = code
+            open.status = 'Sent'
+            open.sentOn = todayIso()
+          } else {
+            d.invitations.push({ id: newId('inv'), contactId: contact.id, code, status: 'Sent', sentOn: todayIso() })
+          }
+        },
+        live: () => actions.sendInvitation(contact.id),
+        refresh,
+      })
+      if (!ok) return
+      if (mode === 'live') {
+        notify('The workflow has been initiated.')
+        return
+      }
+      setCopied(false)
+      copyFeedback.clear()
+      setSent({ name: fullName(contact), email: contact.email ?? '', code })
+    }, contact.id)
 
   const copy = async () => {
     if (!sent) return
@@ -205,18 +206,34 @@ export function useInvitation(refresh?: () => Promise<void>) {
         {sent && (
           <div className="space-y-4">
             <Body1 as="p" id={createdDescriptionId} className={styles.muted}>
-              An invitation for <Text weight="semibold" className={styles.strong}>{sent.name}</Text>
-              {sent.email && <> ({sent.email})</>} is ready. This prototype does not send emails. Share the link or code so they can join.
+              An invitation for{' '}
+              <Text weight="semibold" className={styles.strong}>
+                <bdi>{sent.name}</bdi>
+              </Text>
+              {sent.email && (
+                <>
+                  {' '}
+                  (<MachineValue>{sent.email}</MachineValue>)
+                </>
+              )}{' '}
+              is ready. This prototype does not send emails. Share the link or code so they can join.
             </Body1>
             <div className={styles.codeBlock}>
               <Caption1 className={styles.codeLabel}>Invitation code</Caption1>
               <Text size={500} font="monospace" weight="semibold" className={styles.code}>
-                {sent.code}
+                <MachineValue>{sent.code}</MachineValue>
               </Text>
             </div>
             <FormField id="invite-url" label="Invitation link" hint="Copy and share this link with the invited contact.">
               <div className={styles.urlRow}>
-                <TextInput id="invite-url" readOnly value={redeemUrl(sent.code)} className={styles.urlInput} onFocus={e => e.currentTarget.select()} />
+                <TextInput
+                  id="invite-url"
+                  type="url"
+                  readOnly
+                  value={redeemUrl(sent.code)}
+                  className={styles.urlInput}
+                  onFocus={e => e.currentTarget.select()}
+                />
                 <Button variant="primary" className={styles.copyButton} icon={copied ? <Checkmark20Regular /> : <Copy20Regular />} onClick={copy}>
                   {copied ? 'Link copied' : 'Copy invitation link'}
                 </Button>
@@ -237,13 +254,18 @@ export function useInvitation(refresh?: () => Promise<void>) {
         onClose={() => setBlocked(null)}
         footer={
           <>
-            <Button className={buttonStyles.secondary} onClick={() => setBlocked(null)}>Close</Button>
+            <Button className={buttonStyles.secondary} onClick={() => setBlocked(null)}>
+              Close
+            </Button>
             {blocked && (
-              <Button variant="primary" onClick={() => {
-                const path = editContactPath(blocked.contact.id)
-                setBlocked(null)
-                navigate(path)
-              }}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  const path = editContactPath(blocked.contact.id)
+                  setBlocked(null)
+                  navigate(path)
+                }}
+              >
                 {blocked.contact.active ? 'Add email address' : 'Review contact'}
               </Button>
             )}
@@ -284,18 +306,41 @@ export function useContactActivation(refresh?: () => Promise<void>) {
     <ConfirmDialog
       open={target !== null}
       title={target?.active ? 'Deactivate contact?' : 'Activate contact?'}
-      message={target && (
-        <>
-          <p><strong>{fullName(target)}</strong>{target.email && ` (${target.email})`}</p>
-          <p className="mt-2">
-            {target.active
-              ? 'This contact will no longer be able to sign in. Their record will be kept, and you can activate them again later.'
-              : target.partnerRole
-                ? `Allow this contact to sign in again as ${target.partnerRole}${organization ? ` for ${organization.name}` : ''}.`
-                : 'Allow this contact to sign in as a Non-Partner Portal User. No partner role is assigned, so they will not have access to partner features.'}
-          </p>
-        </>
-      )}
+      message={
+        target && (
+          <>
+            <p>
+              <strong>
+                <bdi>{fullName(target)}</bdi>
+              </strong>
+              {target.email && (
+                <>
+                  {' '}
+                  (<MachineValue>{target.email}</MachineValue>)
+                </>
+              )}
+            </p>
+            <p className="mt-2">
+              {target.active ? (
+                'This contact will no longer be able to sign in. Their record will be kept, and you can activate them again later.'
+              ) : target.partnerRole ? (
+                <>
+                  Allow this contact to sign in again as {target.partnerRole}
+                  {organization && (
+                    <>
+                      {' '}
+                      for <bdi>{organization.name}</bdi>
+                    </>
+                  )}
+                  .
+                </>
+              ) : (
+                'Allow this contact to sign in as a Non-Partner Portal User. No partner role is assigned, so they will not have access to partner features.'
+              )}
+            </p>
+          </>
+        )
+      }
       confirmLabel={target?.active ? 'Deactivate contact' : 'Activate contact'}
       cancelLabel={target?.active ? 'Keep active' : 'Keep inactive'}
       tone={target?.active ? 'danger' : 'primary'}

@@ -62,7 +62,7 @@ import {
   requiredFieldErrors,
   type FormError,
 } from '../../components/forms'
-import { Alert, AppLink, Button, EmptyState, PageHeader, Panel, RoleText, Stat, StatusBadge } from '../../components/ui'
+import { Alert, AppLink, Button, EmptyState, MachineValue, PageHeader, Panel, RoleText, Stat, StatusBadge } from '../../components/ui'
 import {
   LOSS_REASONS,
   PURCHASE_TIMEFRAMES,
@@ -76,7 +76,7 @@ import {
   type PurchaseTimeframe,
 } from '../../data/types'
 import { can, canViewOpportunity, customerAccounts, customerContacts, partnerContacts } from '../../lib/access'
-import { addDays, CURRENCY, daysUntil, formatCurrency, formatDate, fullName, newId, todayIso } from '../../lib/format'
+import { addDays, CURRENCY, daysUntil, formatCurrency, formatDate, formatNumber, fullName, newId, todayIso } from '../../lib/format'
 import { useApp } from '../../store/AppStore'
 import { InlineFeedback } from '../../components/InlineFeedback'
 import { useInlineFeedback } from '../../hooks/useInlineFeedback'
@@ -115,7 +115,6 @@ import {
   OPP_ROUTES,
   accountName,
   contactName,
-  daysUntil,
   registrationsFor,
 } from './oppUtils'
 
@@ -133,9 +132,9 @@ const PRODUCT_CATALOG = [
 const UNITS = ['Each', 'Hour', 'Day', 'Month', 'License']
 
 const productsTotal = (o: Opportunity) => o.products.reduce((t, p) => t + p.quantity * p.pricePerUnit, 0)
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const plural = (n: number, word: string) => `${formatNumber(n)} ${word}${n === 1 ? '' : 's'}`
 /** "120 hours", "3 licenses", "1" (for "Each"). */
-const quantityLabel = (quantity: number, unit: string) => (!unit || unit === 'Each' ? String(quantity) : plural(quantity, unit.toLowerCase()))
+const quantityLabel = (quantity: number, unit: string) => (!unit || unit === 'Each' ? formatNumber(quantity) : plural(quantity, unit.toLowerCase()))
 const daysLeftLabel = (days: number) => (days === 0 ? 'today' : days < 0 ? `${plural(-days, 'day')} ago` : `${plural(days, 'day')} left`)
 /** Display label for stored Title Case reason values (sentence case). */
 const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
@@ -228,8 +227,7 @@ const useStyles = makeStyles({
   stepAction: { marginTop: tokens.spacingVerticalXS },
   saveBar: {
     position: 'fixed',
-    left: 0,
-    right: 0,
+    insetInline: 0,
     bottom: 0,
     zIndex: 40,
     backgroundColor: tokens.colorNeutralBackground1,
@@ -277,11 +275,7 @@ export default function OpportunityDetails({ shared }: { shared: boolean }) {
       <Container>
         <PageHeader
           title={shared ? 'Opportunity details (shared)' : 'Opportunity details'}
-          breadcrumbs={[
-            { label: 'Opportunities', to: OPP_ROUTES.home },
-            { label: 'Managed opportunities', to: backTo },
-            { label: 'Opportunity details' },
-          ]}
+          breadcrumbs={[{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Managed opportunities', to: backTo }, { label: 'Opportunity details' }]}
         />
         <NoAccess
           backTo={backTo}
@@ -295,7 +289,8 @@ export default function OpportunityDetails({ shared }: { shared: boolean }) {
       </Container>
     )
   }
-  if (opp.collaboration && !shared) return <Navigate replace state={location.state} to={{ pathname: OPP_ROUTES.shared(opp.id).split('?')[0], search: location.search, hash: location.hash }} />
+  if (opp.collaboration && !shared)
+    return <Navigate replace state={location.state} to={{ pathname: OPP_ROUTES.shared(opp.id).split('?')[0], search: location.search, hash: location.hash }} />
   return <DetailsBody key={`${opp.id}-${shared}`} opp={opp} shared={shared} backTo={backTo} lookups={load.result?.lookups} reload={load.reload} />
 }
 
@@ -447,11 +442,7 @@ function DetailsBody({
 
   const owner = accountName(db, opp.partnerId)
   const pageLabel = shared ? 'Opportunity details (shared)' : 'Opportunity details'
-  const crumbs = [
-    { label: 'Opportunities', to: OPP_ROUTES.home },
-      { label: 'Managed opportunities', OPP_ROUTES.managed },
-    { label: pageLabel },
-  ]
+  const crumbs = [{ label: 'Opportunities', to: OPP_ROUTES.home }, { label: 'Managed opportunities', to: backTo }, { label: pageLabel }]
 
   // KPI strip: non-duplicated summary (O-14).
   const total = productsTotal(opp)
@@ -619,25 +610,44 @@ function DetailsBody({
         }
       />
 
-      <PageTour name="Opportunity details tour" steps={[
-        { title: 'Confirm the deal', body: `Match the topic, reference and customer above. This opportunity is ${opp.status.toLowerCase()}.`,
-          target: 'opp-identity' },
-        { title: readOnly ? 'Review without editing the details' : 'Work the opportunity',
-          body: readOnly ? (shared || opp.collaboration ? 'The information shown here is read-only. You can still add a note to the conversation.' : 'Closed deal information is read-only. Review the outcome and the customer conversation below.')
-            : steps.length ? 'Next steps shows which products, customer contacts and workflow steps already have information. Use the available controls when you are ready.' : 'Use Edit opportunity information to update the deal. Save or discard your changes before leaving.',
-          target: steps.length ? 'opp-next-steps' : 'opp-information' },
-        ...(nextStep || canClose || canReopen || canReturn ? [{
-          title: 'Actions for this deal',
-          target: 'opp-actions',
-          body: [
-            nextStep === 'register' && 'Register deal submits a separate request for protection.',
-            nextStep === 'extend' && 'Extend registration requests more time for this deal.',
-            canClose && 'Close opportunity records a win or loss.',
-            canReturn && 'More actions includes Return to Zava.',
-            canReopen && 'Reopen opportunity lets your team work this deal again.',
-          ].filter(Boolean).join(' '),
-        }] : []),
-      ]} />
+      <PageTour
+        name="Opportunity details tour"
+        steps={[
+          {
+            title: 'Confirm the deal',
+            body: `Match the topic, reference and customer above. This opportunity is ${opp.status.toLowerCase()}.`,
+            target: 'opp-identity',
+          },
+          {
+            title: readOnly ? 'Review without editing the details' : 'Work the opportunity',
+            body: readOnly
+              ? shared || opp.collaboration
+                ? 'The information shown here is read-only. You can still add a note to the conversation.'
+                : 'Closed deal information is read-only. Review the outcome and the customer conversation below.'
+              : steps.length
+                ? 'Next steps shows which products, customer contacts and workflow steps already have information. Use the available controls when you are ready.'
+                : 'Use Edit opportunity information to update the deal. Save or discard your changes before leaving.',
+            target: steps.length ? 'opp-next-steps' : 'opp-information',
+          },
+          ...(nextStep || canClose || canReopen || canReturn
+            ? [
+                {
+                  title: 'Actions for this deal',
+                  target: 'opp-actions',
+                  body: [
+                    nextStep === 'register' && 'Register deal submits a separate request for protection.',
+                    nextStep === 'extend' && 'Extend registration requests more time for this deal.',
+                    canClose && 'Close opportunity records a win or loss.',
+                    canReturn && 'More actions includes Return to Zava.',
+                    canReopen && 'Reopen opportunity lets your team work this deal again.',
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
+                },
+              ]
+            : []),
+        ]}
+      />
       <div className="space-y-3 mb-6 empty:hidden">
         {dirty && lifecycleWarning && (
           <div role="alert">
@@ -763,8 +773,11 @@ function DetailsBody({
           title={closeMode === 'won' ? 'Close opportunity as won' : 'Close opportunity as lost'}
           message={
             <>
-              <strong>{opp.topic}</strong> will be closed as {closeMode === 'won' ? 'won' : 'lost'}. Any active deal registration will be closed. You can reopen
-              the opportunity later if needed.
+              <strong>
+                <bdi>{opp.topic}</bdi>
+              </strong>{' '}
+              will be closed as {closeMode === 'won' ? 'won' : 'lost'}. Any active deal registration will be closed. You can reopen the opportunity later if
+              needed.
             </>
           }
           confirmLabel={closeMode === 'won' ? 'Close as won' : 'Close as lost'}
@@ -782,7 +795,10 @@ function DetailsBody({
         message={
           <>
             <p>
-              <strong>{opp.topic}</strong> will return to {opp.partnerCreated ? 'In Progress' : 'Accepted'}.
+              <strong>
+                <bdi>{opp.topic}</bdi>
+              </strong>{' '}
+              will return to {opp.partnerCreated ? 'In Progress' : 'Accepted'}.
             </p>
             <p className="mt-2">
               {closingValues.length ? `This clears its recorded ${closingValues.join(', ')}.` : 'No recorded closing values need to be cleared.'}
@@ -802,7 +818,10 @@ function DetailsBody({
           title="Return opportunity to Zava"
           message={
             <>
-              <strong>{opp.topic}</strong> will be returned to Zava. Your organization will no longer have access to this opportunity. This can't be undone.
+              <strong>
+                <bdi>{opp.topic}</bdi>
+              </strong>{' '}
+              will be returned to Zava. Your organization will no longer have access to this opportunity. This can't be undone.
             </>
           }
           confirmLabel="Return to Zava"
@@ -1128,7 +1147,7 @@ function ProductsPanel({
 
   // Workspace money values are not converted to the portal's default currency.
   const productAmount = (value: number) =>
-    mode === 'live' ? value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : formatCurrency(value, { cents: true })
+    mode === 'live' ? value.toLocaleString(CURRENCY.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : formatCurrency(value, { cents: true })
 
   const remove = (p: OpportunityProduct) =>
     removal.run(async () => {
@@ -1474,7 +1493,7 @@ function AddProductModal({
           <Body1Strong as="p" className={styles.amount} aria-live="polite">
             {live
               ? draft.price.trim() && Number.isFinite(Number(draft.price))
-                ? `${((Number(draft.quantity) || 0) * Number(draft.price)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${liveCatalog && context?.currencyCode ? ` ${context.currencyCode}` : ''}`
+                ? `${((Number(draft.quantity) || 0) * Number(draft.price)).toLocaleString(CURRENCY.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${liveCatalog && context?.currencyCode ? ` ${context.currencyCode}` : ''}`
                 : '—'
               : formatCurrency((Number(draft.quantity) || 0) * (Number(draft.price) || 0), { cents: true })}
           </Body1Strong>
@@ -1568,8 +1587,8 @@ function CustomerContactsPanel({
       ),
     },
     { key: 'title', header: 'Job title', render: c => c.jobTitle ?? '—' },
-    { key: 'email', header: 'Email', render: c => c.email ?? '—' },
-    { key: 'phone', header: 'Business phone', render: c => c.phone ?? '—' },
+    { key: 'email', header: 'Email', render: c => (c.email ? <MachineValue>{c.email}</MachineValue> : '—') },
+    { key: 'phone', header: 'Business phone', render: c => (c.phone ? <MachineValue>{c.phone}</MachineValue> : '—') },
     createdOnColumn<Contact>(),
   ]
 
@@ -1836,13 +1855,13 @@ function PartnerContactPanel({ opp }: { opp: Opportunity }) {
             {c.email && (
               <p className="break-all">
                 <FluentLink href={`mailto:${c.email}`} inline>
-                  {c.email}
+                  <MachineValue>{c.email}</MachineValue>
                 </FluentLink>
               </p>
             )}
             {c.phone && (
               <Body1 as="p" className={styles.contactLine}>
-                {c.phone}
+                <MachineValue>{c.phone}</MachineValue>
               </Body1>
             )}
           </div>
@@ -2012,7 +2031,7 @@ function RegistrationPanel({
             <li key={r.id} className={styles.regItem}>
               <div className="flex items-start justify-between gap-3">
                 <Body1Strong as="h3" className={styles.regTitle}>
-                  {r.name}
+                  <bdi>{r.name}</bdi>
                 </Body1Strong>
                 <StatusBadge status={r.status} />
               </div>

@@ -31,7 +31,7 @@ import {
 } from '@fluentui/react-icons'
 import { useApp } from '../store/AppStore'
 import { can, distributedOpportunities, managedOpportunities, PARTNER_ROLES, ROLE_LABELS } from '../lib/access'
-import { formatCompactCurrency, formatDate } from '../lib/format'
+import { formatCompactCurrency, formatDate, formatNumber, formatPercent } from '../lib/format'
 import type { Opportunity } from '../data/types'
 import HeroBackdrop from '../components/HeroBackdrop'
 import { APPLICATION_REVIEW_TIME } from '../lib/program'
@@ -57,12 +57,11 @@ export default function Home() {
   return PARTNER_ROLES.includes(session.role) ? <Dashboard /> : <Landing />
 }
 
-
 const MIDDOT = '\u00B7'
 const EM_DASH = '\u2014'
 
 function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`
+  return `${formatNumber(n)} ${n === 1 ? one : many}`
 }
 
 /* ----------------------------- Public landing ----------------------------- */
@@ -87,6 +86,7 @@ const BENEFITS: { title: string; desc: string; icon: ReactElement }[] = [
 ]
 
 // Mirrors the Program home highlights so the same facts read the same way on both pages.
+// SAMPLE CONTENT - replace before launch: template network size and program commitments are illustrative.
 const STATS = [
   { value: '500+', label: 'Active partners' },
   { value: '4', label: 'Partner tiers' },
@@ -110,7 +110,19 @@ const useLandingStyles = makeStyles({
   hero: { backgroundColor: HERO_NAVY, color: tokens.colorNeutralForegroundStaticInverted },
   heroEyebrow: { display: 'block', margin: 0, marginBottom: tokens.spacingVerticalL, color: SHELL_TEXT_MUTED },
   heroTitle: { display: 'block', margin: 0, maxWidth: '42rem', color: tokens.colorNeutralForegroundStaticInverted },
-  heroBody: { display: 'block', margin: 0, marginTop: tokens.spacingVerticalXL, maxWidth: '36rem', color: tokens.colorNeutralBackgroundAlpha2, fontSize: tokens.fontSizeBase400, lineHeight: tokens.lineHeightBase400 },
+  heroBody: {
+    display: 'block',
+    margin: 0,
+    marginTop: tokens.spacingVerticalXL,
+    maxWidth: '36rem',
+    color: tokens.colorNeutralBackgroundAlpha2,
+    fontSize: tokens.fontSizeBase400,
+    lineHeight: tokens.lineHeightBase400,
+  },
+  publicHeroContent: { '@media (max-width: 639.98px)': { paddingBlockStart: tokens.spacingVerticalL } },
+  publicHeroTitle: { '@media (max-width: 639.98px)': { fontSize: tokens.fontSizeHero800, lineHeight: tokens.lineHeightHero800 } },
+  publicHeroBody: { '@media (max-width: 639.98px)': { marginBlockStart: tokens.spacingVerticalL } },
+  publicHeroActions: { '@media (max-width: 639.98px)': { marginBlockStart: tokens.spacingVerticalL } },
   statusLine: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacingHorizontalM, marginTop: tokens.spacingVerticalM },
   statItem: {
     display: 'grid',
@@ -123,10 +135,20 @@ const useLandingStyles = makeStyles({
     '@media (max-width: 767.98px)': { paddingBottom: tokens.spacingVerticalL },
   },
   statLabel: { display: 'block', fontSize: tokens.fontSizeBase300, lineHeight: tokens.lineHeightBase300, color: SHELL_TEXT_MUTED },
-  statValue: { display: 'block', margin: 0, marginTop: tokens.spacingVerticalXS, fontSize: tokens.fontSizeBase600, lineHeight: tokens.lineHeightBase600, fontWeight: tokens.fontWeightSemibold },
+  statValue: {
+    display: 'block',
+    margin: 0,
+    marginTop: tokens.spacingVerticalXS,
+    fontSize: tokens.fontSizeBase600,
+    lineHeight: tokens.lineHeightBase600,
+    fontWeight: tokens.fontWeightSemibold,
+  },
   eyebrow: { display: 'block', margin: 0, marginBottom: tokens.spacingVerticalS, color: tokens.colorNeutralForeground2 },
   h2: { display: 'block', margin: 0, color: tokens.colorNeutralForeground1 },
-  section: { ...shorthands.padding(tokens.spacingVerticalXXXL, 0), ':not(:first-child)': { borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` } },
+  section: {
+    ...shorthands.padding(tokens.spacingVerticalXXXL, 0),
+    ':not(:first-child)': { borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` },
+  },
   ctaSection: { paddingTop: tokens.spacingVerticalXXXL },
   benefit: { display: 'flex', flexDirection: 'column', rowGap: tokens.spacingVerticalS },
   benefitIcon: {
@@ -144,8 +166,11 @@ const useLandingStyles = makeStyles({
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    width: '32px',
-    height: '32px',
+    minWidth: '32px',
+    minHeight: '32px',
+    maxWidth: '40%',
+    paddingInline: tokens.spacingHorizontalS,
+    overflowWrap: 'anywhere',
     borderRadius: tokens.borderRadiusCircular,
     color: tokens.colorNeutralForegroundOnBrand,
     backgroundColor: tokens.colorBrandBackground,
@@ -198,7 +223,7 @@ function Landing() {
               <div className={styles.statusLine}>
                 <StatusBadge status={app.status} />
                 <Body1 as="p" className={mergeClasses(styles.heroBody, 'mt-0!')}>
-                  Submitted {formatDate(app.submittedOn)} for {app.organizationName}. Example review time: {APPLICATION_REVIEW_TIME}.
+                  Submitted {formatDate(app.submittedOn)} for <bdi>{app.organizationName}</bdi>. Example review time: {APPLICATION_REVIEW_TIME}.
                   {mode === 'live' ? '' : ' Status updates are simulated in this prototype.'}
                 </Body1>
               </div>
@@ -208,28 +233,32 @@ function Landing() {
               </Body1>
             )}
             <div className="mt-6 flex flex-wrap gap-3">
-              <ButtonLink to="/profile/register-to-be-a-partner/" variant="primary" icon={app ? undefined : <ArrowRight16Regular />}>
+              <ButtonLink
+                to="/profile/register-to-be-a-partner/"
+                variant="primary"
+                icon={app ? undefined : <ArrowRight16Regular className="bidi-progress-icon" />}
+              >
                 {app ? 'View your application' : 'Register to be a partner'}
               </ButtonLink>
             </div>
           </div>
         </section>
       ) : (
-        <section className={mergeClasses('relative overflow-hidden', styles.hero)} style={ON_NAVY_VARS}>
+        <section data-bidi-id="public-hero" className={mergeClasses('relative overflow-hidden', styles.hero)} style={ON_NAVY_VARS}>
           <HeroBackdrop />
-          <div className="relative max-w-[1440px] mx-auto px-6 py-20 md:py-28">
+          <div className={mergeClasses('relative max-w-[1440px] mx-auto px-6 py-20 md:py-28', styles.publicHeroContent)}>
             <Body1Strong as="p" className={styles.heroEyebrow}>
               Zava Partner Program
             </Body1Strong>
-            <LargeTitle as="h1" className={styles.heroTitle}>
+            <LargeTitle as="h1" className={mergeClasses(styles.heroTitle, styles.publicHeroTitle)}>
               Grow together with the Zava partner network
             </LargeTitle>
-            <Body1 as="p" className={styles.heroBody}>
-              One portal to receive distributed opportunities, protect your deals with deal registration and manage customers {EM_DASH} built for
-              partner admins, managers and sellers.
+            <Body1 as="p" className={mergeClasses(styles.heroBody, styles.publicHeroBody)}>
+              One portal to receive distributed opportunities, protect your deals with deal registration and manage customers {EM_DASH} built for partner
+              admins, managers and sellers.
             </Body1>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink to="/partner-program/become-a-partner/" variant="primary" icon={<ArrowRight16Regular />}>
+            <div className={mergeClasses('mt-8 flex flex-wrap gap-3', styles.publicHeroActions)}>
+              <ButtonLink to="/partner-program/become-a-partner/" variant="primary" icon={<ArrowRight16Regular className="bidi-progress-icon" />}>
                 Become a partner
               </ButtonLink>
               <ButtonLink to="/login" className={onNavy.outline}>
@@ -249,15 +278,31 @@ function Landing() {
       )}
 
       <Container>
-        <PageTour name="Partner program tour" home steps={[
-          { title: 'Get to know the program', body: 'Explore partner tiers, benefits and responsibilities before you apply.', target: 'benefits-heading',
-            link: { label: 'Explore the partner program', to: '/partner-program/' } },
-          nonPartner
-            ? { title: app ? 'Check your application' : 'Apply for your organization', body: app ? 'Your application page shows the information you submitted and its current status.' : 'Use your profile to submit your organization for review. The partner workspace is available after approval.',
-                link: { label: app ? 'View application' : 'Open partner registration', to: '/profile/register-to-be-a-partner/' } }
-            : { title: 'Choose your way in', body: 'Already a partner? Sign in to your workspace. New to Zava? Become a partner explains how to apply.',
-                link: { label: 'See how to become a partner', to: '/partner-program/become-a-partner/' } },
-        ]} />
+        <PageTour
+          name="Partner program tour"
+          home
+          steps={[
+            {
+              title: 'Get to know the program',
+              body: 'Explore partner tiers, benefits and responsibilities before you apply.',
+              target: 'benefits-heading',
+              link: { label: 'Explore the partner program', to: '/partner-program/' },
+            },
+            nonPartner
+              ? {
+                  title: app ? 'Check your application' : 'Apply for your organization',
+                  body: app
+                    ? 'Your application page shows the information you submitted and its current status.'
+                    : 'Use your profile to submit your organization for review. The partner workspace is available after approval.',
+                  link: { label: app ? 'View application' : 'Open partner registration', to: '/profile/register-to-be-a-partner/' },
+                }
+              : {
+                  title: 'Choose your way in',
+                  body: 'Already a partner? Sign in to your workspace. New to Zava? Become a partner explains how to apply.',
+                  link: { label: 'See how to become a partner', to: '/partner-program/become-a-partner/' },
+                },
+          ]}
+        />
         <section aria-labelledby="benefits-heading" className={styles.section}>
           <Body1Strong as="p" className={styles.eyebrow}>
             Why partner with Zava
@@ -325,7 +370,7 @@ function Landing() {
                   to={c.to}
                   title={
                     <span className={styles.linkCardTitle}>
-                      {c.title} <ArrowRight16Regular aria-hidden="true" />
+                      {c.title} <ArrowRight16Regular className="bidi-progress-icon" aria-hidden="true" />
                     </span>
                   }
                   desc={c.desc}
@@ -347,7 +392,7 @@ function Landing() {
                 </Body1>
               </div>
               <div className="flex flex-wrap gap-3">
-                <ButtonLink to="/partner-program/become-a-partner/" variant="primary" icon={<ArrowRight16Regular />}>
+                <ButtonLink to="/partner-program/become-a-partner/" variant="primary" icon={<ArrowRight16Regular className="bidi-progress-icon" />}>
                   Become a partner
                 </ButtonLink>
                 <ButtonLink to="/login" className={onNavy.outline}>
@@ -370,7 +415,7 @@ const useDashStyles = makeStyles({
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: tokens.spacingHorizontalL,
     marginBottom: tokens.spacingVerticalXXL,
-    '@media (min-width: 1280px)': { gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'end' },
+    '@media (min-width: 1280px)': { gridTemplateColumns: 'minmax(24rem, 1fr) minmax(0, auto)', alignItems: 'end' },
   },
   eyebrow: { display: 'block', margin: 0, marginBottom: tokens.spacingVerticalXS, color: tokens.colorNeutralForeground2 },
   h1: { display: 'block', margin: 0, color: tokens.colorNeutralForeground1 },
@@ -432,25 +477,28 @@ function Dashboard() {
     {
       label: 'Open pipeline',
       value: formatCompactCurrency(sumRevenue(scopedOpen)),
-      hint: `${scopedOpen.length} open ${MIDDOT} ${scoped.length ? Math.round((sumRevenue(scopedOpen) / Math.max(1, sumRevenue(scoped))) * 100) : 0}% of total`,
+      hint: `${formatNumber(scopedOpen.length)} open ${MIDDOT} ${formatPercent(scoped.length ? sumRevenue(scopedOpen) / Math.max(1, sumRevenue(scoped)) : 0)} of total`,
+      to: managedRoute({ view: 'combined' }),
     },
     {
       label: 'Win rate',
-      value: won + lost > 0 ? `${Math.round((won / (won + lost)) * 100)}%` : EM_DASH,
+      value: won + lost > 0 ? formatPercent(won / (won + lost)) : EM_DASH,
       hint: won + lost > 0 ? 'Won ÷ (won + lost), by revenue' : 'No won or lost opportunities yet',
     },
     ...(canDistributed
-      ? [{
-          label: 'Awaiting acceptance',
-          value: String(distributed.length),
-          hint: responseHint,
-          to: OPP_ROUTES.distributed,
-          warn: responseDue,
-        }]
+      ? [
+          {
+            label: 'Awaiting acceptance',
+            value: formatNumber(distributed.length),
+            hint: responseHint,
+            to: OPP_ROUTES.distributed,
+            warn: responseDue,
+          },
+        ]
       : []),
     {
       label: 'Closing in 30 days',
-      value: String(closingSoon.length),
+      value: formatNumber(closingSoon.length),
       hint: `${formatCompactCurrency(sumRevenue(closingSoon))} in open opportunities`,
       warn: closingSoon.length > 0,
     },
@@ -458,15 +506,17 @@ function Dashboard() {
 
   const tabs: WorkTab[] = [
     ...(canDistributed
-      ? [{
-          id: 'distributed',
-          label: 'Distributed to you',
-          rows: [...distributed].sort((a, b) => (a.expiryDate ?? '9999').localeCompare(b.expiryDate ?? '9999')),
-          hrefFor: (o: Opportunity) => OPP_ROUTES.summary(o.id),
-          date: { header: 'Respond by', value: (o: Opportunity) => o.expiryDate },
-          empty: 'There are no distributed opportunities waiting for you.',
-          viewAll: { to: OPP_ROUTES.distributed, label: 'View all distributed opportunities' },
-        }]
+      ? [
+          {
+            id: 'distributed',
+            label: 'Distributed to you',
+            rows: [...distributed].sort((a, b) => (a.expiryDate ?? '9999').localeCompare(b.expiryDate ?? '9999')),
+            hrefFor: (o: Opportunity) => OPP_ROUTES.summary(o.id),
+            date: { header: 'Respond by', value: (o: Opportunity) => o.expiryDate },
+            empty: 'There are no distributed opportunities waiting for you.',
+            viewAll: { to: OPP_ROUTES.distributed, label: 'View all distributed opportunities' },
+          },
+        ]
       : []),
     {
       id: 'closing',
@@ -491,7 +541,12 @@ function Dashboard() {
   const quickActions: QuickAction[] = [
     { label: 'Create opportunity', to: OPP_ROUTES.create, show: true, icon: <Add20Regular /> },
     { label: 'Review distributed opportunities', to: OPP_ROUTES.distributed, show: canDistributed, icon: <ArrowRouting20Regular /> },
-    { label: 'Create customer account', to: '/customers/customer-accounts/create-customer-account/', show: can(session.role, 'customer-account:create'), icon: <PersonAdd20Regular /> },
+    {
+      label: 'Create customer account',
+      to: '/customers/customer-accounts/create-customer-account/',
+      show: can(session.role, 'customer-account:create'),
+      icon: <PersonAdd20Regular />,
+    },
     { label: 'Manage access', to: '/profile/manage-access/', show: can(session.role, 'manage-access'), icon: <ShieldPerson20Regular /> },
   ].filter(a => a.show)
   const [primaryAction, ...otherActions] = quickActions
@@ -519,19 +574,23 @@ function Dashboard() {
       <div className={styles.header}>
         <div>
           <Body1Strong as="p" className={styles.eyebrow}>
-            {partnerName} {MIDDOT} {ROLE_LABELS[session.role]}
+            <bdi>{partnerName}</bdi> {MIDDOT} {ROLE_LABELS[session.role]}
           </Body1Strong>
           <Title2 as="h1" className={styles.h1}>
-            Welcome back, {session.contact?.firstName}
+            Welcome back, <bdi>{session.contact?.firstName}</bdi>
           </Title2>
           <Body1 as="p" className={styles.lead}>
-            {overdue > 0 && <><span className={styles.leadStrong}>{plural(overdue, 'overdue deadline', 'overdue deadlines')}</span>. </>}
+            {overdue > 0 && (
+              <>
+                <span className={styles.leadStrong}>{plural(overdue, 'overdue deadline', 'overdue deadlines')}</span>.{' '}
+              </>
+            )}
             {upcoming ? `${plural(upcoming, 'deadline', 'deadlines')} due within 7 days.` : 'No deadlines due within 7 days.'} You have{' '}
             <span className={styles.leadStrong}>{formatCompactCurrency(sumRevenue(openAll))}</span> in open pipeline
             {session.role === 'partner-seller' ? ', across opportunities assigned to you or shared with your organization.' : '.'}
           </Body1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 min-w-0 max-w-full [&>.fui-Button]:max-w-full [&>.fui-Button]:whitespace-normal">
           <ButtonLink id="partner-create-deal" to={primaryAction.to} variant="primary" icon={primaryAction.icon}>
             {primaryAction.label}
           </ButtonLink>
@@ -559,16 +618,37 @@ function Dashboard() {
         </div>
       </div>
 
-      <PageTour name="Partner workspace tour" home steps={[
-        { title: 'Log a deal your team found', body: 'Start with a customer, a short topic and an estimated close date. Products and customer contacts come after you create the opportunity.',
-          target: 'partner-create-deal', link: { label: 'Tour opportunity creation', to: `${OPP_ROUTES.create}?tour=1` } },
-        ...(canDistributed ? [{ title: 'Review leads from Zava', body: 'Distributed opportunities are waiting for your organization to respond. Open a topic and check the respond-by date before deciding whether to accept or decline.',
-          target: isNarrow ? 'partner-work' : 'partner-review-leads', link: { label: 'Tour distributed opportunities', to: `${OPP_ROUTES.distributed}?tour=1` } }] : []),
-        { title: 'Pick up a deal in progress', body: session.role === 'partner-seller'
-          ? 'Find a deal assigned to you or shared with your organization. Open its topic to review the customer and see what you can do next.'
-          : 'Find an accepted or partner-created deal in Managed, or switch to Collaborative for deals shared with your organization.',
-          target: 'partner-work', link: { label: 'Tour managed opportunities', to: `${OPP_ROUTES.managed}?tour=1` } },
-      ]} />
+      <PageTour
+        name="Partner workspace tour"
+        home
+        steps={[
+          {
+            title: 'Log a deal your team found',
+            body: 'Start with a customer, a short topic and an estimated close date. Products and customer contacts come after you create the opportunity.',
+            target: 'partner-create-deal',
+            link: { label: 'Tour opportunity creation', to: `${OPP_ROUTES.create}?tour=1` },
+          },
+          ...(canDistributed
+            ? [
+                {
+                  title: 'Review leads from Zava',
+                  body: 'Distributed opportunities are waiting for your organization to respond. Open a topic and check the respond-by date before deciding whether to accept or decline.',
+                  target: isNarrow ? 'partner-work' : 'partner-review-leads',
+                  link: { label: 'Tour distributed opportunities', to: `${OPP_ROUTES.distributed}?tour=1` },
+                },
+              ]
+            : []),
+          {
+            title: 'Pick up a deal in progress',
+            body:
+              session.role === 'partner-seller'
+                ? 'Find a deal assigned to you or shared with your organization. Open its topic to review the customer and see what you can do next.'
+                : 'Find an accepted or partner-created deal in Managed, or switch to Collaborative for deals shared with your organization.',
+            target: 'partner-work',
+            link: { label: 'Tour managed opportunities', to: `${OPP_ROUTES.managed}?tour=1` },
+          },
+        ]}
+      />
       <PipelineGlance rows={scoped} regs={scopedRegs} period={period} onPeriodChange={setPeriod} figures={figures} />
 
       <div id="partner-work" className={styles.work}>

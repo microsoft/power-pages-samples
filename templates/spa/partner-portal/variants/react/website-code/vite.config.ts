@@ -39,7 +39,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     rollupOptions: {
-      input: { index: 'index.html', botChat: 'bot-chat.html' },
+      input: { index: 'index.html', botChat: 'bot-chat.html', botRecordLink: 'partner-opportunity-link.html' },
       output: {
         manualChunks: vendorChunk,
         // Alphanumeric-only hashes so bundle names never end in "-" or "_"

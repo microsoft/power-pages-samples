@@ -52,10 +52,16 @@ import { BADGE_WARNING_FG } from '../theme/fluentTheme'
 import { useRoutePreload } from '../hooks/useRoutePreload'
 import { useBusyIndicator } from '../hooks/usePendingAction'
 import { announce } from '../lib/announce'
+import { formatNumber } from '../lib/format'
 
 const SITE = 'Zava Partner Portal'
 
-/** Sets document.title as "<Page> — Zava Partner Portal" (home uses the site name alone). */
+export function MachineValue({ children }: { children: string | number }) {
+  /* bidi-fixed: Email addresses, phone numbers, URLs and record identifiers retain machine ordering; verify=ltr,rtl */
+  return <bdi dir="ltr">{children}</bdi>
+}
+
+/** Sets the page title while keeping the home title to the site name alone. */
 export function usePageTitle(title?: string) {
   useEffect(() => {
     document.title = title ? `${title} — ${SITE}` : SITE
@@ -130,7 +136,7 @@ export function AppLink({
         navigate(event)
       }}
     >
-      {children}
+      {typeof children === 'string' ? <bdi>{children}</bdi> : children}
     </FluentLink>
   )
 }
@@ -312,7 +318,7 @@ export function useMediaQuery(query: string): boolean {
   )
   return useSyncExternalStore(
     subscribe,
-    () => (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches),
+    () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches,
     () => false,
   )
 }
@@ -380,7 +386,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
     return (
       <nav aria-label="Breadcrumb" className={styles.backNav}>
         <AppLink to={parent.to!} className={styles.backLink} aria-label={`Back to ${parent.label}`}>
-          <ChevronLeft16Regular aria-hidden="true" />
+          <ChevronLeft16Regular className="bidi-progress-icon" aria-hidden="true" />
           {parent.label}
         </AppLink>
       </nav>
@@ -401,12 +407,16 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
           <BreadcrumbItem key={`${c.label}-${i}`}>
             {c.to && !last ? (
               <BreadcrumbButton {...preload(c.to)} as="a" href={c.to} onClick={linkClick(c.to)}>
-                {c.label}
+                <bdi>{c.label}</bdi>
               </BreadcrumbButton>
             ) : last ? (
-              <BreadcrumbButton current>{c.label}</BreadcrumbButton>
+              <BreadcrumbButton current>
+                <bdi>{c.label}</bdi>
+              </BreadcrumbButton>
             ) : (
-              <span className={styles.crumbText}>{c.label}</span>
+              <span className={styles.crumbText}>
+                <bdi>{c.label}</bdi>
+              </span>
             )}
           </BreadcrumbItem>,
         ]
@@ -434,22 +444,20 @@ export function PageHeader({
     <div className={styles.header}>
       {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-[1_1_24rem]">
           {eyebrow && (
             <Text as="p" className={mergeClasses(styles.eyebrow, breadcrumbs && styles.eyebrowSmall)}>
               {eyebrow}
             </Text>
           )}
           <Title2 as="h1" className={styles.title}>
-            {title}
+            <bdi>{title}</bdi>
           </Title2>
-          {description && (
-            <div className={styles.description}>
-              {description}
-            </div>
-          )}
+          {description && <div className={styles.description}>{description}</div>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && (
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full [&>.fui-Button]:max-w-full [&>.fui-Button]:whitespace-normal">{actions}</div>
+        )}
       </div>
     </div>
   )
@@ -623,7 +631,7 @@ const useBadgeStyles = makeStyles({
     backgroundColor: tokens.colorPaletteBlueBackground2,
     ...shorthands.borderColor(tokens.colorPaletteBlueBorderActive),
   },
-  role: { color: tokens.colorNeutralForeground1, whiteSpace: 'nowrap' },
+  role: { color: tokens.colorNeutralForeground1, whiteSpace: 'normal' },
 })
 
 export function StatusBadge({ status, tone }: { status: string; tone?: BadgeTone }) {
@@ -728,11 +736,16 @@ export function Alert({ tone = 'info', children, title }: { tone?: 'info' | 'suc
 /* Tabs                                                                */
 /* ------------------------------------------------------------------ */
 
-const useTabsStyles = makeStyles({
+export const useTabsStyles = makeStyles({
   list: {
     flexWrap: 'wrap',
     borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     marginBottom: tokens.spacingVerticalL,
+  },
+  tab: {
+    minWidth: 0,
+    maxWidth: '100%',
+    '& .fui-Tab__content, & .fui-Tab__content--reserved-space': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
   },
   count: { marginInlineStart: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground3, fontWeight: tokens.fontWeightSemibold },
 })
@@ -752,9 +765,9 @@ export function Tabs<T extends string>({
   return (
     <TabList aria-label={label} selectedValue={value} onTabSelect={(_, data) => onChange(data.value as T)} className={styles.list}>
       {tabs.map(t => (
-        <Tab key={t.id} value={t.id}>
+        <Tab key={t.id} value={t.id} className={styles.tab}>
           {t.label}
-          {t.count !== undefined && <span className={styles.count}>({t.count})</span>}
+          {t.count !== undefined && <span className={styles.count}>({formatNumber(t.count)})</span>}
         </Tab>
       ))}
     </TabList>

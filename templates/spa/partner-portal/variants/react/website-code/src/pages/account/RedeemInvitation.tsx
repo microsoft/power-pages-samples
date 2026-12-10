@@ -89,7 +89,15 @@ export default function RedeemInvitation() {
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           <ValidationSummary errors={errors} />
           <FormField id="redeem-code" label="Invitation code" required hint="For example, ABC-1234-XYZ9" error={errorForId(errors, 'redeem-code')}>
-            <TextInput id="redeem-code" value={code} autoComplete="off" onChange={e => setCode(e.target.value)} className="font-mono" />
+            <TextInput
+              id="redeem-code"
+              value={code}
+              autoComplete="off"
+              onChange={e => setCode(e.target.value)}
+              className="font-mono"
+              /* bidi-fixed: Invitation codes are opaque machine identifiers with fixed character ordering; verify=ltr,rtl */
+              dir="ltr"
+            />
           </FormField>
           <Checkbox id="redeem-existing" label="Sign in with an existing account instead of registering" checked={existing} onChange={setExisting} />
           <Button type="submit" variant="primary" className="w-full" icon={<CheckmarkCircle20Regular />} pending={busy} pendingLabel="Checking invitation…">

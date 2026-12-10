@@ -10,6 +10,13 @@ const listbox = page => page.locator('#gs-listbox')
 const options = page => listbox(page).getByRole('option')
 const optionTitles = async page => (await options(page).allInnerTexts()).map(t => t.split('\n')[0].trim())
 const groupLabels = page => listbox(page).locator('[id^="gs-g-"]').allInnerTexts()
+const assistantLauncher = page => page.locator('[data-bidi-id="assistant-launcher"]')
+
+async function openAssistant(page, panel = false) {
+  if (!(await assistantLauncher(page).isVisible())) await page.keyboard.press('Control+k')
+  await assistantLauncher(page).click()
+  if (panel) await page.getByRole('button', { name: 'Restore to chat window' }).click()
+}
 const expanded = (page, value) =>
   page.waitForFunction(v => document.querySelector('input[role="combobox"]')?.getAttribute('aria-expanded') === v, String(value), { timeout: 5000 })
 
@@ -83,6 +90,117 @@ const searchResponse = (route, result, lowercase = false) =>
   })
 
 export const tests = [
+  ...['desktop', 'mobile'].map(size => ({
+    name: `search   live   ${size}   program answers share page content and navigate their citations`,
+    role: 'partner-admin',
+    viewport: VIEWPORTS[size],
+    async run({ page, goto }) {
+      const recordRequests = []
+      await page.route('**/_api/serverlogics/opportunity-list?*', route => {
+        recordRequests.push(route.request().url())
+        return searchResponse(route, { status: 'success', opportunities: [], registrations: [] })
+      })
+      await liveSearch(page, goto, route => searchResponse(route, { status: 'success', hits: [] }))
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Open Partner assistant', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Partner assistant' })
+      const composer = dialog.getByRole('textbox')
+      const conversation = dialog.getByRole('log', { name: 'Conversation' })
+      await composer.fill('whatis partner porgram')
+      await composer.press('Enter')
+      await conversation.getByText(/The Zava Partner Program helps solution providers/).waitFor()
+      await conversation.getByText('Partner program guidance', { exact: true }).waitFor()
+      await composer.fill('What are the Gold tier requirements?')
+      await composer.press('Enter')
+      await conversation.getByText(/Gold: 5 certified individuals/).waitFor()
+      assert.deepEqual(recordRequests, [])
+      await scan(page, `${size} page-grounded program assistant`)
+      await conversation.getByRole('group', { name: 'Sources' }).last().getByRole('button', { name: /Program details/ }).click()
+      await waitForUrl(page, url => url.pathname === '/partner-program/partner-program-details/', 'program details citation')
+      await page.locator('main h1').filter({ hasText: 'Program details' }).waitFor()
+      await conversation.getByText(/Gold: 5 certified individuals/).waitFor()
+      await composer.fill('What is the partner program membership fee?')
+      await composer.press('Enter')
+      await conversation.getByText(/could not find that information in the partner-program pages/).waitFor()
+      await dialog.getByRole('button', { name: 'Ask connected agent', exact: true }).waitFor()
+    },
+  })),
+  ...['desktop', 'mobile'].map(size => ({
+    name: `search   live   ${size}   React floating assistant gives each opportunity its own link`,
+    role: 'partner-admin',
+    viewport: VIEWPORTS[size],
+    async run({ page, goto }) {
+      const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222']
+      const rows = ids.map((id, i) => ({
+        ...opportunity,
+        opportunityid: id,
+        name: `Live opportunity ${i + 1}`,
+        _msa_partnerid_value: PARTNER_ID,
+        _customerid_value: '33333333-3333-4333-8333-333333333333',
+        estimatedvalue: 1000 * (i + 1),
+        estimatedclosedate: '2027-01-10',
+        customerid_account: { accountid: '33333333-3333-4333-8333-333333333333', name: 'Live customer' },
+      }))
+      const views = []
+      await page.route('**/_api/serverlogics/opportunity-list?*', route => {
+        const view = new URL(route.request().url()).searchParams.get('view')
+        views.push(view)
+        return searchResponse(route, { status: 'success', opportunities: view === 'managed' ? rows : [], registrations: [] })
+      })
+      await page.route('**/_api/serverlogics/opportunity-workspace?*', route => searchResponse(route, {
+        status: 'success', found: true, opportunity: rows[0], products: [], registrations: [], comments: [],
+      }))
+      await liveSearch(page, goto, route => searchResponse(route, { status: 'success', hits: [] }))
+      await page.keyboard.press('Escape')
+      const fab = page.getByRole('button', { name: 'Open Partner assistant', exact: true })
+      await fab.click()
+      await page.getByRole('button', { name: /^Show my open pipeline by customer/ }).click()
+      const sources = page.getByRole('group', { name: 'Sources' })
+      await sources.waitFor()
+      assert.equal(await sources.getByRole('button').count(), 2)
+      assert.deepEqual(views.sort(), ['distributed', 'managed'])
+      await page.getByText('Based on records you can access', { exact: true }).waitFor()
+      await scan(page, `${size} live record assistant`)
+      await page.getByRole('button', { name: 'Close assistant', exact: true }).click()
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Open Partner assistant')
+      await fab.click()
+      assert.equal(await sources.getByRole('button').count(), 2)
+      await page.getByRole('button', { name: 'Expand to full screen' }).click()
+      await settleMotion(page)
+      await scan(page, `${size} expanded live record assistant`)
+      await sources.getByRole('button', { name: /Live opportunity 1/ }).click()
+      await waitForUrl(page, url => url.searchParams.get('id') === ids[0], 'linked opportunity')
+      await page.getByRole('dialog', { name: 'Partner assistant' }).waitFor()
+      assert.equal(await sources.getByRole('button').count(), 2)
+    },
+  })),
+  {
+    name: 'search   live   React assistant hands other questions to the connected agent and preserves both chats',
+    role: 'partner-admin',
+    async run({ page, goto }) {
+      await page.route('**/bot-chat.html', route => route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><html lang="en"><body><p id="question"></p><script>window.addEventListener("message", event => { if (event.origin === location.origin && event.data.source === "partner-assistant") document.getElementById("question").textContent = event.data.question; }); parent.postMessage({source:"partner-bot",type:"ready"}, location.origin);</script></body></html>',
+      }))
+      await liveSearch(page, goto, route => searchResponse(route, { status: 'success', hits: [] }))
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Open Partner assistant', exact: true }).click()
+      const question = 'Explain supply chain sustainability'
+      const composer = page.getByRole('dialog', { name: 'Partner assistant' }).getByRole('textbox')
+      await composer.fill(question)
+      await composer.press('Enter')
+      await page.getByRole('button', { name: 'Ask connected agent', exact: true }).click()
+      const frame = page.frameLocator('iframe[title="Partner assistant conversation"]')
+      await frame.getByText(question, { exact: true }).waitFor()
+      await page.getByRole('button', { name: 'Back to record assistant', exact: true }).click()
+      await page.getByRole('log', { name: 'Conversation' }).getByText(question, { exact: true }).waitFor()
+      await page.getByRole('button', { name: 'Chat with connected agent', exact: true }).click()
+      await frame.getByText(question, { exact: true }).waitFor()
+      assert.equal(await page.locator('iframe[title="Partner assistant conversation"]').count(), 1)
+      await page.getByRole('button', { name: 'Close assistant', exact: true }).click()
+      await page.getByRole('button', { name: 'Open Partner assistant', exact: true }).waitFor()
+    },
+  },
   {
     name: 'search   partner-admin   four-word literal titles stay in text search on Enter',
     role: 'partner-admin',
@@ -235,12 +353,12 @@ export const tests = [
     role: 'partner-admin',
     async run({ page, goto }) {
       await home(page, goto)
-      await page.getByRole('button', { name: 'Open Partner assistant', exact: true }).click()
+      await openAssistant(page)
       const composer = page.getByRole('textbox', { name: 'Message Partner assistant' })
       await composer.fill('A draft belonging to the current contact')
       await page.getByRole('button', { name: 'Close assistant', exact: true }).click()
       await page.getByLabel('Viewing as').selectOption('partner-seller')
-      await page.getByRole('button', { name: 'Open Partner assistant', exact: true }).click()
+      await openAssistant(page)
       assert.equal(await composer.inputValue(), '')
       assert.equal(await page.getByRole('log', { name: 'Conversation' }).count(), 0)
     },
@@ -444,7 +562,7 @@ export const tests = [
     },
   },
   {
-    name: 'search   partner-admin   full screen → chat window → floating button → window → full screen keeps the conversation',
+    name: 'search   partner-admin   full screen → chat window → header launcher keeps the conversation',
     role: 'partner-admin',
     async run({ page, goto }) {
       await home(page, goto)
@@ -463,19 +581,19 @@ export const tests = [
       await panel.getByText(/Your next 3 open opportunities/).waitFor()
       await page.getByRole('button', { name: 'Close assistant' }).click()
       await panel.waitFor({ state: 'hidden' })
-      const fab = page.getByRole('button', { name: /^Open Partner assistant/ })
-      await fab.waitFor()
-      assert.ok(await fab.evaluate(el => el === document.activeElement), 'focus moves to the floating button')
-      await scan(page, 'floating chat button')
-      await fab.click()
+      const launcher = assistantLauncher(page)
+      assert.ok(await launcher.evaluate(el => el === document.activeElement), 'focus returns to the header launcher')
+      assert.equal(await page.locator('[data-assistant-fab]').count(), 0, 'closed chat cannot cover content')
+      await scan(page, 'header assistant launcher')
+      await openAssistant(page, true)
       await panel.getByText(/Your next 3 open opportunities/).waitFor()
       await page.keyboard.press('Escape')
-      await fab.waitFor()
-      await fab.click()
+      await panel.waitFor({ state: 'hidden' })
+      await openAssistant(page, true)
       await page.getByRole('button', { name: 'Expand to full screen' }).click()
       await full.getByText('4 items need your attention').waitFor()
       await page.getByRole('button', { name: 'Close assistant' }).click()
-      await fab.waitFor()
+      await panel.waitFor({ state: 'hidden' })
       assert.equal(await page.locator('section[role="dialog"][aria-modal="false"]').count(), 0)
     },
   },
@@ -495,22 +613,22 @@ export const tests = [
       // Deliver the mock response only after minimizing, independent of machine speed.
       await page.clock.runFor(1000)
       await page.clock.resume()
-      await page.getByRole('button', { name: 'Open Partner assistant, new answer' }).waitFor()
+      await page.getByRole('button', { name: 'Ask Partner assistant, new answer' }).waitFor()
       // In-app (client-side) navigation, as a user clicking a link.
       await page.evaluate(() => {
         window.history.pushState({}, '', '/customers/')
         window.dispatchEvent(new PopStateEvent('popstate'))
       })
       await expectH1(page, 'Customers')
-      await page.getByRole('button', { name: /^Open Partner assistant/ }).click()
+      await openAssistant(page, true)
       const panel = page.locator('section[role="dialog"][aria-modal="false"]')
       await panel.getByText(/Your open pipeline is/).waitFor()
       await page.getByRole('button', { name: 'Close assistant' }).click()
-      assert.equal(await page.getByRole('button', { name: 'Open Partner assistant' }).count(), 1, 'unread flag clears once read')
+      assert.equal(await page.getByRole('button', { name: 'Ask Partner assistant', exact: true }).count(), 1, 'unread flag clears once read')
     },
   },
   {
-    name: 'search   partner-admin   mobile: chat window fits the screen and the floating button stays reachable',
+    name: 'search   partner-admin   mobile: chat window fits and closing restores visible search focus',
     role: 'partner-admin',
     viewport: VIEWPORTS.mobile,
     async run({ page, goto }) {
@@ -528,83 +646,62 @@ export const tests = [
       assert.ok(pb.x >= 0 && pb.x + pb.width <= vp.width && pb.y >= 0 && pb.y + pb.height <= vp.height, 'window inside the viewport')
       await scan(page, 'mobile chat window')
       await page.getByRole('button', { name: 'Close assistant' }).click()
-      await page.getByRole('button', { name: /^Open Partner assistant/ }).waitFor()
       await settleMotion(page)
-      const fab = await page.getByRole('button', { name: /^Open Partner assistant/ }).boundingBox()
-      assert.ok(fab.width >= 44 && fab.height >= 44 && fab.x + fab.width <= vp.width, 'floating button is a 44px+ target on screen')
+      assert.equal(await page.locator('[data-assistant-fab]').count(), 0)
+      assert.ok(await page.evaluate(() => {
+        const r = document.activeElement.getBoundingClientRect()
+        return r.width > 0 && r.height > 0 && r.x >= 0 && r.right <= innerWidth
+      }), 'closing restores a visible header/search control')
     },
   },
   ...['anonymous', 'partner-seller'].map(role => ({
-    name: `search   ${role.padEnd(15)} the circular Material 3 assistant FAB is always visible at the bottom-end and opens the chat window`,
+    name: `search   ${role.padEnd(15)} header assistant access does not cover page content`,
     role,
     async run({ page, goto }) {
       await home(page, goto)
-      const fab = page.locator('[data-assistant-fab]')
-      await fab.waitFor()
-      const vp = page.viewportSize()
-      const box = await fab.boundingBox()
-      const style = await fab.evaluate(el => ({ radius: getComputedStyle(el).borderTopLeftRadius, shadow: getComputedStyle(el).boxShadow }))
-      assert.equal(Math.round(box.height), 56, 'FAB is 56px tall')
-      assert.equal(Math.round(box.width), 56, 'FAB is 56px wide')
-      assert.ok(parseFloat(style.radius) >= 28, 'FAB is circular')
-      assert.ok(style.shadow !== 'none', 'FAB is elevated')
-      assert.equal(Math.round(vp.width - (box.x + box.width)), 24, '24px end margin')
-      assert.equal(Math.round(vp.height - (box.y + box.height)), 24, '24px bottom margin')
-      assert.equal((await fab.innerText()).trim(), '', 'icon only, no visible label')
-      assert.equal(await fab.getAttribute('aria-label'), 'Open Partner assistant', 'full accessible name')
-      await scan(page, 'assistant FAB')
+      assert.equal(await page.locator('[data-assistant-fab]').count(), 0)
+      await scan(page, 'header assistant access')
       await page.mouse.wheel(0, 900)
       await page.waitForTimeout(200)
-      assert.ok(await fab.isVisible(), 'stays visible while scrolling')
-      await page.locator('[data-assistant-fab]').click()
+      assert.ok(await assistantLauncher(page).isVisible(), 'header access remains visible while scrolling')
+      await openAssistant(page, true)
       const panel = page.locator('section[role="dialog"][aria-modal="false"]')
       await panel.getByText(/how can I help\?/).waitFor()
-      assert.equal(await page.locator('[data-assistant-fab]').count(), 0, 'the window replaces the FAB')
+      assert.equal(await page.locator('[data-assistant-fab]').count(), 0)
       await page.getByRole('button', { name: 'Close assistant' }).click()
-      await page.locator('[data-assistant-fab]').waitFor()
-      assert.ok(await page.locator('[data-assistant-fab]').evaluate(el => el === document.activeElement), 'focus returns to the FAB')
+      await panel.waitFor({ state: 'hidden' })
+      assert.ok(await assistantLauncher(page).evaluate(el => el === document.activeElement), 'focus returns to the header')
     },
   })),
   {
-    name: 'search   partner-admin   compact window keeps the 56px circular FAB with a 16px margin',
+    name: 'search   partner-admin   compact layout opens the assistant through search without an overlay shortcut',
     role: 'partner-admin',
     viewport: VIEWPORTS.mobile,
     async run({ page, goto }) {
       await home(page, goto)
-      const fab = page.locator('[data-assistant-fab]')
-      await fab.waitFor()
-      const vp = page.viewportSize()
-      const box = await fab.boundingBox()
-      assert.equal(Math.round(box.width), 56)
-      assert.equal(Math.round(box.height), 56)
-      assert.equal(Math.round(vp.width - (box.x + box.width)), 16)
-      assert.equal(Math.round(vp.height - (box.y + box.height)), 16)
-      assert.equal(await fab.getAttribute('aria-label'), 'Open Partner assistant')
+      assert.equal(await page.locator('[data-assistant-fab]').count(), 0)
+      await openAssistant(page)
+      await page.getByRole('dialog', { name: 'Partner assistant' }).waitFor()
     },
   },
   {
-    name: 'search   partner-admin   the FAB sits above the fixed save bar and steps aside for page dialogs',
+    name: 'search   partner-admin   closed assistant does not obstruct fixed save bars or page dialogs',
     role: 'partner-admin',
     async run({ page, goto }) {
       await goto('/opportunities/managed-opportunities/opportunity-details/?id=opp-2404')
       await page.locator('#od-topic').fill('Cloud migration – phase 1 (edited)')
       await page.getByRole('button', { name: 'Save changes', exact: true }).waitFor()
       await page.waitForTimeout(300)
-      const fab = page.locator('[data-assistant-fab]')
-      await fab.waitFor()
-      const bar = await page.locator('[data-fab-avoid]').boundingBox()
-      const fb = await fab.boundingBox()
-      assert.ok(fb.y + fb.height <= bar.y - 16, `FAB (bottom ${fb.y + fb.height}) clears the save bar (top ${bar.y})`)
+      assert.equal(await page.locator('[data-assistant-fab]').count(), 0)
       await page.getByRole('button', { name: 'Save changes', exact: true }).click({ trial: true })
       await page.getByRole('button', { name: 'Save changes', exact: true }).click()
       await page.getByRole('button', { name: 'Save changes', exact: true }).waitFor({ state: 'hidden' })
       await goto('/opportunities/distributed-opportunities/opportunity-summary/?id=opp-2401')
-      await page.locator('[data-assistant-fab]').waitFor()
       await page.getByRole('button', { name: 'Accept opportunity', exact: true }).click()
       await page.getByRole('dialog').waitFor()
       await page.waitForFunction(() => !document.querySelector('[data-assistant-fab]'))
       await page.keyboard.press('Escape')
-      await page.locator('[data-assistant-fab]').waitFor()
+      assert.equal(await page.locator('[data-assistant-fab]').count(), 0)
     },
   },
   {
@@ -620,7 +717,7 @@ export const tests = [
         [1366, 560, { w: 382, h: 456 }],
       ]) {
         await page.setViewportSize({ width: w, height: h })
-        if (!(await page.locator('section[role="dialog"][aria-modal="false"]').count())) await page.locator('[data-assistant-fab]').click()
+        if (!(await page.locator('section[role="dialog"][aria-modal="false"]').count())) await openAssistant(page, true)
         await settleMotion(page)
         const box = await page.locator('section[role="dialog"][aria-modal="false"]').boundingBox()
         sizes.push(`${w}x${h} → ${Math.round(box.width)}x${Math.round(box.height)}`)
@@ -638,8 +735,7 @@ export const tests = [
       await home(page, goto)
       const panel = page.locator('section[role="dialog"][aria-modal="false"]')
       const full = page.getByRole('dialog', { name: 'Partner assistant' }).and(page.locator('[data-assistant-surface]'))
-      const fab = page.locator('[data-assistant-fab]')
-      await fab.click()
+      await openAssistant(page, true)
       await panel.waitFor()
       const input = page.locator('#assistant-input')
       await input.fill('line one')
@@ -659,15 +755,15 @@ export const tests = [
       await page.keyboard.press('Escape')
       await panel.waitFor()
       assert.equal(await box(page).getAttribute('aria-expanded'), 'false', 'Esc did not jump to search')
-      // Same Close action in both modes, and Esc in the window collapses to the FAB.
+      // Same Close action in both modes; Esc returns to header/search access.
       assert.equal(await panel.getByRole('button', { name: 'Close assistant' }).count(), 1)
       await page.keyboard.press('Escape')
-      await fab.waitFor()
-      await fab.click()
+      await panel.waitFor({ state: 'hidden' })
+      await openAssistant(page, true)
       assert.equal(await input.inputValue(), 'line one\nline two', 'Close keeps the draft')
       await page.getByRole('button', { name: 'Expand to full screen' }).click()
       await page.getByRole('button', { name: 'Close assistant' }).click()
-      await fab.waitFor()
+      await panel.waitFor({ state: 'hidden' })
       assert.equal(await panel.count(), 0)
     },
   },

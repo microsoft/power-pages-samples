@@ -1,0 +1,144 @@
+/* The platform widget is outside FluentProvider; use the portal's shared root tokens. */
+.pva-floating-style {
+  color: var(--color-text);
+  font: 14px/1.5 var(--font-sans);
+}
+
+.pva-floating-style .pva-embedded-web-chat-widget {
+  background: var(--color-primary);
+  color: var(--color-surface);
+  border: 1px solid var(--color-surface);
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgb(20 45 64 / 10%);
+}
+
+.pva-floating-style .pva-embedded-web-chat-widget-tooltip-text {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-line);
+  font-family: var(--font-sans);
+}
+
+.pva-floating-style .pva-embedded-web-chat-window-container {
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgb(20 45 64 / 12%);
+  overflow: hidden;
+}
+
+.pva-floating-style .pages-chatbot-header {
+  box-sizing: border-box;
+  min-block-size: 56px;
+  padding-block: 8px;
+  padding-inline: 16px;
+  background: var(--color-surface);
+  color: var(--color-secondary);
+  border-block-end: 1px solid var(--color-line);
+  font: 600 14px/1.5 var(--font-sans);
+}
+
+.pva-floating-style .pages-chatbot-header :is(h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.pva-floating-style .pages-chatbot-header button {
+  min-block-size: 32px;
+  min-inline-size: 32px;
+  background: transparent;
+  color: inherit;
+  border-radius: 4px;
+}
+
+.pva-floating-style .pages-chatbot-header button:hover:not(:disabled) {
+  background: var(--color-bg);
+}
+
+.pva-floating-style .pva-embedded-web-chat-window {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.pva-floating-style .webchat__bubble .webchat__bubble__content {
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  border: 0 !important;
+  border-start-start-radius: 8px !important;
+  border-start-end-radius: 8px !important;
+  border-end-start-radius: 8px !important;
+  border-end-end-radius: 8px !important;
+  overflow-wrap: anywhere;
+  font: 16px/1.5 var(--font-sans);
+}
+
+.pva-floating-style .webchat__bubble.webchat__bubble--from-user .webchat__bubble__content {
+  background: var(--colorNeutralBackground3, #edf2f5) !important;
+}
+
+.pva-floating-style .webchat__bubble__content p {
+  color: inherit;
+}
+
+.pva-floating-style
+  :is(.webchat__bubble__content a, .webchat__link-definitions__badge, .webchat__link-definitions__list-item-text, .webchat__render-markdown__pure-identifier) {
+  color: var(--color-primary) !important;
+}
+
+.pva-floating-style .webchat__send-box {
+  padding-block: 8px;
+  padding-inline: 16px;
+  background: var(--color-surface);
+  border-block-start: 1px solid var(--color-line);
+}
+
+.pva-floating-style .webchat__send-box__main {
+  min-block-size: 44px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+}
+
+.pva-floating-style .webchat__send-box__main:focus-within {
+  border-color: var(--color-primary);
+  outline: 1px solid var(--color-primary);
+}
+
+.pva-floating-style .webchat__send-box-text-box__input {
+  color: var(--color-text) !important;
+  font: 16px/1.5 var(--font-sans) !important;
+}
+
+.pva-floating-style .webchat__send-box-text-box__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.pva-floating-style .webchat__send-box .webchat__icon-button {
+  color: var(--color-primary);
+}
+
+.pva-floating-style .webchat__send-box .webchat__icon-button > svg {
+  fill: currentColor;
+}
+
+.pva-floating-style .pva-privacy-message {
+  padding-block: 8px;
+  padding-inline: 16px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  border-block-start: 1px solid var(--color-line);
+  font: 12px/1.5 var(--font-sans);
+}
+
+.pva-floating-style .pva-privacy-message p {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+@media (pointer: coarse) {
+  .pva-floating-style .pages-chatbot-header button {
+    min-block-size: 48px;
+    min-inline-size: 48px;
+  }
+}

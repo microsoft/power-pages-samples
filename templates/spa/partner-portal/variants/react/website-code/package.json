@@ -22,7 +22,8 @@
     "@fluentui/react-icons": "^2.0.344",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router-dom": "^7.1.0"
+    "react-router-dom": "^7.1.0",
+    "tabster": "8.8.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",

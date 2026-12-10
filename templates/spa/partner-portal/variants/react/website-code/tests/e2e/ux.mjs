@@ -583,7 +583,7 @@ const homeAlignmentTests = ['partner-admin', 'partner-manager', 'partner-seller'
       const work = document.querySelector('[aria-label="Opportunity work lists"] .fui-Card')
       return {
         viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth,
-        glance: box(glance), segments: [...glance.querySelectorAll('[role="img"] span')].map(el => ({ box: box(el), overflow: el.scrollWidth > el.clientWidth + 1 })),
+        glance: box(glance), segments: [...glance.querySelectorAll('[role="group"][aria-label^="Opportunities by"] a')].map(el => ({ box: box(el), overflow: el.scrollWidth > el.clientWidth + 1 })),
         figures: [...glance.querySelectorAll('[aria-label="Pipeline summary"] li')].map(box),
         attention: box(attention), work: box(work),
         attentionLinks: [...attention.querySelectorAll('li a')].map(el => ({ link: box(el), row: box(el.closest('li')) })),
@@ -631,7 +631,7 @@ const glanceTests = [{
     await page.clock.setFixedTime(new Date('2026-10-19T12:00:00Z'))
     await goto('/')
     const glance = page.getByRole('region', { name: 'Pipeline at a glance' })
-    const bar = glance.getByRole('img', { name: /^Opportunities by/ })
+    const bar = glance.getByRole('group', { name: /^Opportunities by (?:estimated revenue|count)\./ })
     await bar.waitFor()
     assert.match(await bar.getAttribute('aria-label'), /^Opportunities by estimated revenue\. Open \$[\d.]+K: .*\. Closed \$/)
     const legend = glance.getByRole('table', { name: 'Opportunities by status' })

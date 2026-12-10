@@ -19,6 +19,283 @@ async function expectInline(scope, text) {
 }
 
 export const tests = [
+  ...['ltr', 'rtl'].map(direction => ({
+    name: `locale-aware customer totals and pagination ${direction} with a different browser locale`,
+    role: 'partner-admin',
+    contextOptions: { locale: 'de-DE' },
+    async run({ page, goto }) {
+      await goto('/customers/')
+      await page.evaluate(key => {
+        const db = JSON.parse(localStorage.getItem(key))
+        const template = db.accounts.find(account => account.id === 'acc-adventure')
+        for (const account of db.accounts) {
+          if (account.classification === 'Customer' && account.managingPartnerId === template.managingPartnerId) account.active = true
+        }
+        const count = db.accounts.filter(account => account.classification === 'Customer' && account.managingPartnerId === template.managingPartnerId).length
+        db.accounts.push(...Array.from({ length: 1234 - count }, (_, index) => ({ ...template, id: `format-account-${index}`, name: `Formatting account ${index}` })))
+        localStorage.setItem(key, JSON.stringify(db))
+      }, STORAGE_KEYS.db)
+      await page.reload({ waitUntil: 'networkidle' })
+      await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
+      await page.getByRole('link', { name: /^Customer accounts/ }).first().getByText('1,234', { exact: true }).waitFor()
+      await page.getByRole('link', { name: /^Customer accounts/ }).first().click()
+      await page.getByText(/of 1,234 records$/, { exact: false }).waitFor()
+      assert.equal(await page.evaluate(() => document.documentElement.lang), 'en-US', 'The approved site locale, not browser preferences, controls display formatting')
+    },
+  })),
+  ...['ltr', 'rtl'].flatMap(direction => [360, 390].map(width => ({
+    name: `bidi ${direction} keeps expanded public hero actions visible at ${width}px`,
+    role: 'anonymous',
+    viewport: { width, height: 844 },
+    async run({ page, goto }) {
+      for (const expanded of [false, true]) {
+        await goto('/')
+        await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
+        await page.waitForFunction(dir => getComputedStyle(document.querySelector('.fui-FluentProvider')).direction === dir, direction)
+        if (expanded) {
+          await page.evaluate(() => {
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+            const nodes = []
+            while (walker.nextNode()) {
+              const parent = walker.currentNode.parentElement
+              if (parent && !/^(SCRIPT|STYLE|SVG|CODE|PRE)$/.test(parent.tagName)) nodes.push(walker.currentNode)
+            }
+            for (const node of nodes) {
+              if (node.nodeValue.trim()) node.nodeValue = `\u27e6\u0646\u0635 ${node.nodeValue} ${node.nodeValue}\u27e7`
+            }
+          })
+        }
+        const action = await page.locator('[data-bidi-id="public-hero"] a[href="/partner-program/become-a-partner/"]').boundingBox()
+        assert.ok(action && action.x >= 0 && action.x + action.width <= width && action.y >= 0 && action.y + action.height <= 844, JSON.stringify({ expanded, action }))
+      }
+    },
+  }))),
+  ...['ltr', 'rtl'].flatMap(direction => [1280, 1440].flatMap(width => [
+    { route: '/', label: 'Opportunity work lists', tabCount: 3 },
+    { route: '/opportunities/', label: 'Opportunity lists', tabCount: 4 },
+  ].map(({ route, label, tabCount }) => ({
+    name: `bidi ${direction} contains expanded work-list data at ${width}px on ${route}`,
+    role: 'partner-admin',
+    viewport: { width, height: 900 },
+    async run({ page, goto }) {
+      for (let tabIndex = 0; tabIndex < tabCount; tabIndex++) {
+        await goto(route)
+        await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
+        await page.waitForFunction(dir => getComputedStyle(document.querySelector('.fui-FluentProvider')).direction === dir, direction)
+        const work = page.getByRole('region', { name: label, exact: true })
+        await work.getByRole('tab').nth(tabIndex).click()
+        const table = work.locator('table')
+        await table.waitFor()
+        await table.evaluate(el => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          const nodes = []
+          while (walker.nextNode()) nodes.push(walker.currentNode)
+          for (const node of nodes) {
+            if (node.nodeValue.trim()) node.nodeValue = `\u27e6\u0646\u0635 ${node.nodeValue} ${node.nodeValue}\u27e7`
+          }
+        })
+        const overflow = await table.locator('tbody td').evaluateAll(cells => cells.flatMap(cell => {
+          const bounds = cell.getBoundingClientRect()
+          const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+          const escaped = []
+          while (walker.nextNode()) {
+            if (!walker.currentNode.nodeValue.trim()) continue
+            const range = document.createRange()
+            range.selectNodeContents(walker.currentNode)
+            for (const rect of range.getClientRects()) {
+              if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1) {
+                escaped.push({ text: walker.currentNode.nodeValue, cell: bounds.toJSON(), textBounds: rect.toJSON() })
+              }
+            }
+          }
+          return escaped
+        }))
+        assert.deepEqual(overflow, [], `Expanded work-list tab ${tabIndex} text must remain inside its own cells`)
+      }
+    },
+  })))),
+  ...['ltr', 'rtl'].flatMap(direction => [390, 1440].map(width => ({
+    name: `bidi ${direction} contains expanded headings, tabs and roles at ${width}px`,
+    role: 'partner-admin',
+    viewport: { width, height: 900 },
+    async run({ page, goto }) {
+      for (const path of ['/', '/opportunities/managed-opportunities/', '/profile/manage-access/']) {
+        await goto(path)
+        if (path === '/') await page.locator('[data-bidi-id="chronological-plot"]').waitFor()
+        await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
+        await page.waitForFunction(dir => getComputedStyle(document.querySelector('.fui-FluentProvider')).direction === dir, direction)
+        await page.evaluate(() => {
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+          const nodes = []
+          while (walker.nextNode()) {
+            const parent = walker.currentNode.parentElement
+            if (parent && !/^(SCRIPT|STYLE|CODE|PRE|SVG)$/.test(parent.tagName)) nodes.push(walker.currentNode)
+          }
+          for (const node of nodes) {
+            if (node.nodeValue.trim()) node.nodeValue = `\u27e6\u0646\u0635 ${node.nodeValue} ${node.nodeValue}\u27e7`
+          }
+        })
+        await page.waitForTimeout(300)
+        if (path === '/') {
+          await page.locator('[data-bidi-id="chronological-chart"] table').waitFor()
+          const legend = page.getByRole('region', { name: 'Opportunities by status', exact: true })
+          await legend.focus()
+          const before = await legend.evaluate(el => ({ scroll: el.scrollLeft, overflows: el.scrollWidth > el.clientWidth }))
+          await page.keyboard.press(direction === 'ltr' ? 'ArrowRight' : 'ArrowLeft')
+          await page.waitForTimeout(300)
+          const after = await legend.evaluate(el => ({ scroll: el.scrollLeft, focused: el === document.activeElement }))
+          assert.ok(after.focused && (!before.overflows || Math.abs(after.scroll - before.scroll) > 1), 'Expanded pipeline status data remains keyboard-scrollable')
+          await page.getByRole('status').filter({ hasText: 'Chart labels need more room' }).waitFor()
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), path)
+        const heading = await page.locator('h1').boundingBox()
+        assert.ok(heading && heading.width >= Math.min(240, width - 48), JSON.stringify(heading))
+        const header = await page.locator('header').boundingBox()
+        for (const control of await page.locator('header button:visible, header a:visible, [role="tab"]:visible').all()) {
+          const r = await control.boundingBox()
+          assert.ok(r && r.x >= -1 && r.x + r.width <= width + 1, JSON.stringify(r))
+          if (await control.evaluate(el => !!el.closest('header'))) {
+            assert.ok(r.y >= header.y - 1 && r.y + r.height <= header.y + header.height + 1, JSON.stringify({ r, header }))
+          }
+        }
+      }
+    },
+  }))),
+  ...['ltr', 'rtl'].flatMap(direction => [390, 1440].map(width => ({
+    name: `bidi ${direction} contains all open pipeline tooltips at ${width}px`,
+    role: 'partner-admin',
+    viewport: { width, height: 900 },
+    async run({ page, goto }) {
+      await goto('/')
+      await expectH1(page, 'Welcome back, Avery')
+      await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
+      const segments = page.locator('[role="group"][aria-label^="Opportunities by"] > div > div:last-child > a')
+      assert.equal(await segments.count(), 5)
+      for (const segment of await segments.all()) {
+        await segment.hover()
+        const tip = page.locator('[data-bidi-id="pipeline-tooltip"]')
+        await tip.waitFor()
+        await tip.evaluate(el => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          while (walker.nextNode()) walker.currentNode.nodeValue += ` \u0646\u0635 ${walker.currentNode.nodeValue}`
+        })
+        await page.waitForTimeout(150)
+        const geometry = await tip.evaluate(el => {
+          const surface = el.closest('[role="tooltip"]') ?? el
+          const r = surface.getBoundingClientRect()
+          return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, direction: getComputedStyle(surface).direction }
+        })
+        assert.ok(geometry.x >= -1 && geometry.right <= width + 1 && geometry.y >= -1 && geometry.bottom <= 901, JSON.stringify(geometry))
+        assert.equal(geometry.direction, direction)
+        await page.mouse.move(0, 0)
+        await tip.waitFor({ state: 'hidden' })
+      }
+      for (const status of ['Delivered', 'Accepted', 'In Progress', 'Won', 'Lost']) {
+        const link = page.getByRole('link', { name: status, exact: true })
+        await link.focus()
+        await link.evaluate(el => el.scrollIntoView({ block: 'center' }))
+        const tip = page.locator('[data-bidi-id="pipeline-tooltip"]')
+        await tip.waitFor()
+        await page.waitForTimeout(150)
+        const bounds = await tip.evaluate(el => el.closest('[role="tooltip"]').getBoundingClientRect().toJSON())
+        assert.ok(bounds.x >= -1 && bounds.right <= width + 1 && bounds.y >= -1 && bounds.bottom <= 901, JSON.stringify({ status, bounds }))
+      }
+    },
+  }))),
+  ...['ltr', 'rtl'].flatMap(direction => [390, 1440].map(width => ({
+    name: `bidi ${direction} adapts compound fields and preserves machine values at ${width}px`,
+    role: 'partner-admin',
+    viewport: { width, height: 900 },
+    async run({ page, goto }) {
+      await goto('/customers/customer-accounts/create-customer-account/')
+      await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
+      await page.waitForFunction(dir => getComputedStyle(document.querySelector('.fui-FluentProvider')).direction === dir, direction)
+      for (const selector of ['#acc-name', '#acc-description']) {
+        const control = page.locator(selector)
+        const field = page.locator(`.fui-Field:has(${selector})`)
+        for (const [value, expected] of [['', direction], ['\u0634\u0631\u0643\u0629 \u0627\u0644\u0646\u0648\u0631', 'rtl'], ['', direction], ['Northwind Demo', 'ltr'], ['', direction]]) {
+          await control.fill(value)
+          assert.equal(await control.evaluate(el => getComputedStyle(el).direction), expected)
+          assert.equal(await field.evaluate(el => getComputedStyle(el).direction), direction)
+        }
+      }
+      await page.locator('#acc-email').fill('partner@example.com')
+      assert.equal(await page.locator('#acc-email').evaluate(el => getComputedStyle(el).direction), 'ltr')
+      await page.getByRole('button', { name: 'Create account', exact: true }).click()
+      await expectFieldMessage(page, 'acc-name', 'Enter account name')
+      assert.equal(await page.locator('.fui-Field:has(#acc-name)').evaluate(el => getComputedStyle(el).direction), direction)
+    },
+  }))),
+  ...['ltr', 'rtl'].flatMap(direction => [390, 1440].map(width => ({
+    name: `bidi ${direction} adapts list search fields at ${width}px`,
+    role: 'partner-admin',
+    viewport: { width, height: 900 },
+    async run({ page, goto }) {
+      for (const [path, selector] of [
+        ['/customers/customer-accounts/', '#accounts-search'],
+        ['/opportunities/managed-opportunities/', '#opp-search'],
+      ]) {
+        await goto(path)
+        await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
+        const control = page.locator(selector)
+        for (const [value, expected] of [['', direction], ['\u0634\u0631\u0643\u0629 \u0627\u0644\u0646\u0648\u0631', 'rtl'], ['', direction], ['Northwind Demo', 'ltr'], ['', direction]]) {
+          await control.fill(value)
+          assert.equal(await control.evaluate(el => getComputedStyle(el).direction), expected)
+          assert.equal(await page.locator(`.fui-Field:has(${selector})`).evaluate(el => getComputedStyle(el).direction), direction)
+        }
+      }
+    },
+  }))),
+  ...['ltr', 'rtl'].flatMap(direction => [390, 1440].map(width => ({
+    name: `bidi ${direction} reaches the portalled navigation at ${width}px`,
+    role: 'partner-admin',
+    viewport: { width, height: 900 },
+    async run({ page, goto }) {
+      await goto('/')
+      await expectH1(page, 'Welcome back, Avery')
+      await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
+      await page.waitForFunction(dir => getComputedStyle(document.querySelector('.fui-FluentProvider')).direction === dir, direction)
+      if (width < 1024) {
+        const opener = page.getByRole('button', { name: 'Open navigation menu' })
+        await opener.click()
+        const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true })
+        await drawer.waitFor()
+        assert.equal(await drawer.evaluate(el => getComputedStyle(el).direction), direction)
+        await drawer.getByRole('button', { name: 'Close navigation menu' }).click()
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Open navigation menu')
+      } else {
+        await page.getByRole('button', { name: 'Partner program', exact: true }).click()
+        const menu = page.getByRole('menu').last()
+        await menu.waitFor()
+        assert.equal(await menu.evaluate(el => getComputedStyle(el).direction), direction)
+        await page.keyboard.press('Escape')
+      }
+      await page.keyboard.press('Control+k')
+      await page.locator('[data-bidi-id="assistant-launcher"]').click()
+      await page.getByRole('button', { name: 'Restore to chat window' }).click()
+      await page.getByRole('button', { name: 'Expand to full screen', exact: true }).click()
+      const assistant = page.locator('[data-assistant-surface]')
+      await assistant.waitFor()
+      await page.waitForTimeout(500)
+      const bounds = await assistant.boundingBox()
+      assert.ok(bounds && Math.abs(bounds.x) <= 1 && Math.abs(bounds.y) <= 1 && Math.abs(bounds.width - width) <= 1 && Math.abs(bounds.height - page.viewportSize().height) <= 1, JSON.stringify(bounds))
+    },
+  }))),
+  ...['anonymous', 'partner-admin'].flatMap(role => [320, 360, 390, 768, 1024, 1440].map(width => ({
+    name: `${role} keeps the longer site identity separate from search at ${width}px`,
+    role,
+    viewport: { width, height: 900 },
+    async run({ page, goto }) {
+      await goto('/')
+      const header = page.getByRole('banner')
+      const brand = await header.locator('a[href="/"]').first().boundingBox()
+      const search = await header.getByRole('search').boundingBox()
+      assert.ok(brand && search, 'Brand and search must both remain visible')
+      assert.ok(search.width >= 32, `Search must retain its control width: ${JSON.stringify(search)}`)
+      assert.ok(brand.x + brand.width <= search.x + 1, `Brand overlaps search: ${JSON.stringify({ brand, search })}`)
+      assert.ok(search.x + search.width <= width, 'Search must remain inside the viewport')
+    },
+  }))),
   ...['partner-admin', 'partner-manager'].map(role => ({
     name: `${role} creates and adds a customer contact from an empty opportunity picker`,
     role,

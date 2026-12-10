@@ -34,8 +34,14 @@ const useStyles = makeStyles({
   compactClose: { position: 'absolute', top: 0, insetInlineEnd: 0 },
   closeButton: { minWidth: '48px', minHeight: '48px' },
   content: {
-    flex: '1 1 auto', minHeight: 0, maxHeight: 'none', margin: 0, padding: 0,
-    overflowY: 'auto', overflowWrap: 'anywhere', overscrollBehavior: 'contain',
+    flex: '1 1 auto',
+    minHeight: 0,
+    maxHeight: 'none',
+    margin: 0,
+    padding: 0,
+    overflowY: 'auto',
+    overflowWrap: 'anywhere',
+    overscrollBehavior: 'contain',
     ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-2px' },
   },
   compactFooter: {
@@ -62,12 +68,12 @@ const useStyles = makeStyles({
     margin: 0,
     padding: 0,
     width: '560px',
-    maxWidth: '100vw',
+    maxWidth: '100%',
     height: 'var(--form-panel-height, 100dvh)',
     maxHeight: 'none',
     borderRadius: 0,
     overflow: 'hidden',
-    '@media (max-width: 639.98px)': { width: '100vw' },
+    '@media (max-width: 639.98px)': { width: '100%' },
   },
   panelBody: { position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', maxHeight: 'none', minHeight: 0, gap: 0 },
   panelHeader: {
@@ -179,9 +185,7 @@ export function Modal({
     if (!open) return
     const active = document.activeElement
     if (active instanceof HTMLElement && !surfaceRef.current?.contains(active)) {
-      const menuTrigger = active.closest('[role="menu"]')
-        ? document.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded="true"]')
-        : null
+      const menuTrigger = active.closest('[role="menu"]') ? document.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded="true"]') : null
       returnFocus.current = menuTrigger ?? active
     }
   }, [open])
@@ -202,8 +206,10 @@ export function Modal({
         // A navigation confirmation can sit above a form panel. Reactivate that panel, not its page.
         const panel = document.querySelector<HTMLElement>('[data-form-panel]')
         if (panel && panel !== surface && panel.getClientRects().length) {
-          const next = target && panel.contains(target) ? target
-            : panel.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])') ?? panel
+          const next =
+            target && panel.contains(target)
+              ? target
+              : (panel.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])') ?? panel)
           next.focus()
           return
         }
@@ -247,15 +253,32 @@ export function Modal({
             className={isPanel ? styles.panelHeader : styles.compactHeader}
             action={{
               className: isPanel ? styles.panelClose : styles.compactClose,
-              children: <FluentButton appearance="subtle" icon={<Dismiss24Regular />} aria-label="Close" className={!isPanel ? styles.closeButton : undefined} onClick={onClose} />,
+              children: (
+                <FluentButton
+                  appearance="subtle"
+                  icon={<Dismiss24Regular />}
+                  aria-label="Close"
+                  className={!isPanel ? styles.closeButton : undefined}
+                  onClick={onClose}
+                />
+              ),
             }}
           >
             {title}
           </DialogTitle>
-          <DialogContent ref={contentRef} tabIndex={!isPanel && contentOverflows ? 0 : undefined} className={isPanel ? styles.panelContent : styles.content} data-modal-body="">
+          <DialogContent
+            ref={contentRef}
+            tabIndex={!isPanel && contentOverflows ? 0 : undefined}
+            className={isPanel ? styles.panelContent : styles.content}
+            data-modal-body=""
+          >
             {children}
           </DialogContent>
-          {footer && <DialogActions className={isPanel ? styles.panelFooter : styles.compactFooter} data-modal-footer="">{footer}</DialogActions>}
+          {footer && (
+            <DialogActions className={isPanel ? styles.panelFooter : styles.compactFooter} data-modal-footer="">
+              {footer}
+            </DialogActions>
+          )}
         </DialogBody>
       </DialogSurface>
     </Dialog>
@@ -303,7 +326,9 @@ export function ConfirmDialog({
       descriptionId={descriptionId}
       footer={
         <>
-          <Button className={buttonStyles.secondary} disabledFocusable={busy} onClick={close}>{cancelLabel}</Button>
+          <Button className={buttonStyles.secondary} disabledFocusable={busy} onClick={close}>
+            {cancelLabel}
+          </Button>
           <Button
             variant={tone === 'danger' ? 'dangerPrimary' : 'primary'}
             pending={pending}
@@ -324,7 +349,9 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div id={descriptionId} className={styles.message}>{message}</div>
+      <div id={descriptionId} className={styles.message}>
+        {message}
+      </div>
     </Modal>
   )
 }

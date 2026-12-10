@@ -1,9 +1,12 @@
 import type { Database } from '../data/types'
-import { PARTNER_ROLES, type Session } from '../lib/access'
-import { faqAnswer, mockAnswer, type AssistantAnswer } from '../lib/assistant'
+import { can, PARTNER_ROLES, type Session } from '../lib/access'
+import { assistantRecordTerm, faqAnswer, mockAnswer, recordAnswer, type AssistantAnswer } from '../lib/assistant'
+import { opportunityCitationPath } from '../lib/botRecordLinks'
 import { pageIndex, rankItems, recordIndex, TYPE_ORDER, type SearchHit, type SearchItem } from '../lib/search'
 import { isLive } from './config'
 import { serverLogic } from './http'
+import { mergePatch } from './cache'
+import { loadOpportunityList } from './loaders'
 
 /** Simulated request time in mock mode so the loading state matches live behaviour. */
 const MOCK_LATENCY_MS = 250
@@ -120,13 +123,46 @@ export async function searchAll(query: string, ctx: SearchContext, signal?: Abor
 }
 
 /**
- * Mock-mode Partner assistant. Program questions are answered from static FAQ content; record questions use the
- * mock engine over the scoped seed index. Live sites use the Copilot Studio agent instead.
+ * Program questions use published FAQ content. Live record answers use fresh, permission-scoped server reads;
+ * mock mode alone uses the seed index. Other questions can continue in the connected agent.
  */
 export async function askAssistant(message: string, ctx: SearchContext, signal?: AbortSignal): Promise<AssistantAnswer> {
   signal?.throwIfAborted()
   const faq = faqAnswer(message, ctx.session.role)
-  if (faq) return faq
+  if (faq) return isLive() ? { ...faq, source: 'program' } : faq
+  if (isLive()) {
+    const preview = recordAnswer(message, [], ctx.session.role)
+    if (preview.intent === 'unknown' || !PARTNER_ROLES.includes(ctx.session.role)) return { ...preview, source: 'program' }
+    try {
+      const [managed, distributed] = await Promise.all([
+        loadOpportunityList('managed', signal),
+        can(ctx.session.role, 'distributed') ? loadOpportunityList('distributed', signal) : Promise.resolve({}),
+      ])
+      signal?.throwIfAborted()
+      // Neither an unvisited page nor a stale cached record may change the answer's record count.
+      const fresh = mergePatch(mergePatch({ ...ctx.db, opportunities: [], dealRegistrations: [] }, managed), distributed)
+      const items = new Map(
+        recordIndex(fresh, ctx.session)
+          .filter(item => item.type === 'opp')
+          .map(item => [`${item.type}:${item.id}`, item]),
+      )
+      const term = assistantRecordTerm(message)
+      if (term) {
+        const results = await searchAll(term, ctx, signal)
+        if (results.status !== 'ready') throw new Error(results.message || 'Record search could not be completed.')
+        for (const hit of results.hits) if (hit.item.type !== 'page') items.set(`${hit.item.type}:${hit.item.id}`, hit.item)
+      }
+      signal?.throwIfAborted()
+      const answer = recordAnswer(message, [...items.values()], ctx.session.role)
+      if (answer.citations.some(item => item.type === 'opp' && !opportunityCitationPath(`id=${encodeURIComponent(item.id)}`)))
+        throw new Error('The assistant received an invalid opportunity identifier.')
+      return { ...answer, source: 'records' }
+    } catch (error) {
+      signal?.throwIfAborted()
+      console.warn('Partner assistant record read failed:', error)
+      throw error
+    }
+  }
   await wait(MOCK_LATENCY_MS * 2, signal)
   return mockAnswer(message, recordIndex(ctx.db, ctx.session), ctx.session.role)
 }

@@ -43,6 +43,7 @@ function get() {
       opportunityproducts: 'opportunityproductid',
       adx_dealregistrationrequests: 'adx_dealregistrationrequestid',
       adx_portalcomments: 'activityid',
+      activityparties: 'activitypartyid',
       territories: 'territoryid',
       adx_invitations: 'adx_invitationid',
     };
@@ -100,7 +101,7 @@ function get() {
     // Products and comments inherit permissions through many-to-many opportunity scopes. OData reads of such
     // multi-level chains fail with a generic Dataverse error for portal users; FetchXML is the documented workaround.
     // Pages by number until Dataverse reports no more records, with the same bounds as list().
-    var fetchAll = (set, entity, attributes, filterXml, orders) => {
+    var readScopedRows = (set, entity, attributes, filterXml, orders) => {
       var key = primaryKeys[set];
       if (!key) throw new Error('Unsupported collection.');
       // The primary key makes the order total, so page boundaries are stable.
@@ -136,6 +137,46 @@ function get() {
 
     var isGuid = v => {
       return typeof v === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(v || '');
+    };
+
+    // Separate scoped reads avoid multiplying the permission joins for comments and their senders.
+    var withCommentAuthors = comments => {
+      if (!comments.length) return comments;
+      var ids = Array.from(new Set(comments.map(comment => {
+        if (!isGuid(comment.activityid)) throw new Error('Invalid comment id.');
+        return comment.activityid.toLowerCase();
+      })));
+      var authors = new Map();
+      var senderCount = 0;
+      for (var offset = 0; offset < ids.length; offset += 100) {
+        var batch = ids.slice(offset, offset + 100);
+        var parties = readScopedRows(
+          'activityparties',
+          'activityparty',
+          ['activitypartyid', 'activityid', 'partyid', 'participationtypemask', 'unresolvedpartyname'],
+          '<filter><condition attribute="participationtypemask" operator="eq" value="1"/>' +
+            '<condition attribute="activityid" operator="in">' + batch.map(value => '<value>' + value + '</value>').join('') +
+            '</condition></filter>',
+          [],
+        );
+        senderCount += parties.length;
+        if (senderCount > 10000) throw new Error('The complete collection exceeds the read limit.');
+        for (var party of parties) {
+          var activityId = party._activityid_value;
+          if (!isGuid(activityId) || batch.indexOf(activityId.toLowerCase()) < 0 || party.participationtypemask !== 1) {
+            throw new Error('Invalid comment sender.');
+          }
+          var name = formatted(party, '_partyid_value') || party.unresolvedpartyname;
+          if (typeof name !== 'string' || !name.trim()) continue;
+          var key = activityId.toLowerCase();
+          if (!authors.has(key)) authors.set(key, new Set());
+          authors.get(key).add(name.trim());
+        }
+      }
+      return comments.map(comment => {
+        var names = authors.get(comment.activityid.toLowerCase());
+        return names ? Object.assign({}, comment, { portal_author_name: Array.from(names).join(', ') }) : comment;
+      });
     };
 
     var id = Server.Context.QueryParameters['id'];
@@ -174,7 +215,7 @@ function get() {
       result.found = true;
       result.opportunity = opportunity;
       // Rows keep the OData shape the client maps: product and unit names come from lookup formatted values.
-      result.products = fetchAll(
+      result.products = readScopedRows(
         'opportunityproducts',
         'opportunityproduct',
         ['opportunityproductid', 'productdescription', 'isproductoverridden', 'quantity', 'priceperunit', 'extendedamount', 'productid', 'uomid', 'createdon'],
@@ -194,18 +235,13 @@ function get() {
           encodeURIComponent('_adx_opportunityid_value eq ' + id) +
           '&$orderby=adx_submissiondate desc',
       );
-      result.comments = fetchAll(
+      result.comments = withCommentAuthors(readScopedRows(
         'adx_portalcomments',
         'adx_portalcomment',
         ['activityid', 'description', 'createdon', 'createdby', 'adx_portalcommentdirectioncode'],
-        whereEquals('regardingobjectid', id) +
-          '<link-entity name="activityparty" from="activityid" to="activityid" link-type="outer" alias="note_sender">' +
-          '<filter><condition attribute="participationtypemask" operator="eq" value="1"/></filter>' +
-          '<link-entity name="contact" from="contactid" to="partyid" link-type="outer" alias="note_author">' +
-          '<attribute name="fullname" alias="portal_author_name"/>' +
-          '</link-entity></link-entity>',
+        whereEquals('regardingobjectid', id),
         [['createdon', true]],
-      );
+      ));
     }
 
     if (mode === 'create' || include === 'lookups') {

@@ -4,7 +4,7 @@ import { Save20Regular } from '@fluentui/react-icons'
 import type { Contact } from '../../data/types'
 import { Container } from '../../components/Layout'
 import { useFormGuard } from '../../components/UnsavedChanges'
-import { Alert, AppLink, Button, PageHeader, Panel, RoleText } from '../../components/ui'
+import { Alert, AppLink, Button, MachineValue, PageHeader, Panel, RoleText } from '../../components/ui'
 import { Checkbox, FieldList, FormField, FormSection, PHONE_HINT, ReadOnlyField, TextInput, requiredFieldErrors, type FormError } from '../../components/forms'
 import { ROLE_LABELS } from '../../lib/access'
 import { fullName } from '../../lib/format'
@@ -21,7 +21,13 @@ import { usePendingAction } from '../../hooks/usePendingAction'
 const useStyles = makeStyles({
   summary: { padding: tokens.spacingHorizontalXL },
   summaryList: { marginTop: tokens.spacingVerticalM },
-  fields: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: '40rem', rowGap: tokens.spacingVerticalL, marginBottom: tokens.spacingVerticalXXL },
+  fields: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    maxWidth: '40rem',
+    rowGap: tokens.spacingVerticalL,
+    marginBottom: tokens.spacingVerticalXXL,
+  },
   email: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: tokens.spacingHorizontalM, rowGap: tokens.spacingVerticalXXS },
   prefsHint: { margin: `0 0 ${tokens.spacingVerticalM}`, color: tokens.colorNeutralForeground2 },
   footer: {
@@ -88,7 +94,7 @@ function ProfileForm({ contact }: { contact: Contact }) {
   })
   const [prefs, setPrefs] = useState(contact.preferences ?? { email: false, phone: false, fax: false, mail: false })
   const [errors, setErrors] = useState<FormError[]>([])
-  const guard = useFormGuard({ f, prefs }, 'Profile')
+  const guard = useFormGuard({ f, prefs }, 'Profile')
   const saved = useInlineFeedback({ f, prefs })
   const saving = usePendingAction()
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF(s => ({ ...s, [k]: e.target.value }))
@@ -118,7 +124,14 @@ function ProfileForm({ contact }: { contact: Contact }) {
   }
 
   return (
-    <form onSubmit={e => { e.preventDefault(); void saving.run(() => onSubmit(e)) }} noValidate className="max-w-3xl">
+    <form
+      onSubmit={e => {
+        e.preventDefault()
+        void saving.run(() => onSubmit(e))
+      }}
+      noValidate
+      className="max-w-3xl"
+    >
       <FormErrorSummary errors={errors} />
       <Panel title="Your details">
         <div className={styles.fields}>
@@ -141,7 +154,7 @@ function ProfileForm({ contact }: { contact: Contact }) {
             label="Email"
             value={
               <span className={styles.email}>
-                <span>{contact.email ?? 'No email address'}</span>
+                <span>{contact.email ? <MachineValue>{contact.email}</MachineValue> : 'No email address'}</span>
                 <AppLink to="/Account/Manage/ChangeEmail">Change email</AppLink>
               </span>
             }

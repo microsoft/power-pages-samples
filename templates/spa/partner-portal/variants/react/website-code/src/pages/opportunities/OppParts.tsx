@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Body1Strong, Caption1, Text, makeStyles, tokens } from '@fluentui/react-components'
 import { Alert, AppLink, StatusBadge } from '../../components/ui'
-import { daysUntil, deadlineWindow, formatDate } from '../../lib/format'
+import { daysUntil, deadlineWindow, formatDate, formatNumber } from '../../lib/format'
 
 const useStyles = makeStyles({
   daysLeft: { color: tokens.colorNeutralForeground2 },
@@ -49,13 +49,13 @@ export function ExpiryCell({ date }: { date?: string }) {
     return (
       <span className="inline-flex flex-col gap-1">
         <Body1Strong>{formatDate(date)}</Body1Strong>
-        <StatusBadge status={days === 0 ? 'Expires today' : `${days} day${days === 1 ? '' : 's'} left`} tone="amber" />
+        <StatusBadge status={days === 0 ? 'Expires today' : `${formatNumber(days)} day${days === 1 ? '' : 's'} left`} tone="amber" />
       </span>
     )
   return (
     <span className="inline-flex flex-col gap-0.5">
       <span>{formatDate(date)}</span>
-      <Caption1 className={styles.daysLeft}>{days} days left</Caption1>
+      <Caption1 className={styles.daysLeft}>{formatNumber(days)} days left</Caption1>
     </span>
   )
 }

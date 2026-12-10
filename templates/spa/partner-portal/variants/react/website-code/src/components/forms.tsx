@@ -32,6 +32,7 @@ import {
 import { Add20Regular, Edit20Regular } from '@fluentui/react-icons'
 import type { Address } from '../data/types'
 import { FormPanel } from './FormPanel'
+import { useDocumentDirection } from '../hooks/useDocumentDirection'
 
 const useStyles = makeStyles({
   full: { width: '100%', minWidth: 0, maxWidth: '100%' },
@@ -236,7 +237,9 @@ export function ReadOnlyField({ label, value, hint, className }: { label: string
   return (
     <dl className={mergeClasses(styles.roItem, className)}>
       <dt className={styles.roLabel}>{label}</dt>
-      <dd className={styles.roValue}>{isEmptyValue(value) ? <EmptyValue /> : value}</dd>
+      <dd className={styles.roValue}>
+        {isEmptyValue(value) ? <EmptyValue /> : typeof value === 'string' || typeof value === 'number' ? <bdi>{value}</bdi> : value}
+      </dd>
       {hint && <dd className={styles.roHint}>{hint}</dd>}
     </dl>
   )
@@ -252,53 +255,57 @@ export function FieldList({ items, hideEmpty, className }: { items: { label: str
       {visible.map(i => (
         <div key={i.label} className={styles.roItem}>
           <dt className={styles.roLabel}>{i.label}</dt>
-          <dd className={styles.roValue}>{isEmptyValue(i.value) ? <EmptyValue /> : i.value}</dd>
+          <dd className={styles.roValue}>
+            {isEmptyValue(i.value) ? <EmptyValue /> : typeof i.value === 'string' || typeof i.value === 'number' ? <bdi>{i.value}</bdi> : i.value}
+          </dd>
         </div>
       ))}
     </dl>
   )
 }
 
-export function TextInput({
-  className,
-  type,
-  size: _size,
-  value,
-  defaultValue,
-  onChange,
-  ...rest
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'width'>) {
+export function TextInput({ className, type, size: _size, value, defaultValue, onChange, dir, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'width'>) {
   const rootClass = useControlClasses(className)
+  const uiDirection = useDocumentDirection()
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? '')
+  // Machine-oriented values retain their syntax; only the native value is fixed, not the field UI.
+  const fixed = dir === 'ltr' || ['email', 'tel', 'url', 'number', 'date', 'datetime-local', 'time', 'month', 'week', 'password'].includes(type ?? '')
+  const nativeDirection = fixed ? 'ltr' : String(value ?? uncontrolledValue) ? 'auto' : uiDirection
   return (
     <Input
       {...(rest as Omit<InputProps, 'size'>)}
+      root={{ dir: uiDirection }}
+      input={{ dir: nativeDirection }}
       className={rootClass}
       type={type as InputProps['type']}
       value={value as InputProps['value']}
       defaultValue={defaultValue as InputProps['defaultValue']}
-      onChange={onChange}
+      onChange={event => {
+        setUncontrolledValue(event.currentTarget.value)
+        onChange?.(event)
+      }}
     />
   )
 }
 
-export function TextArea({
-  className,
-  value,
-  defaultValue,
-  onChange,
-  rows = 4,
-  ...rest
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextArea({ className, value, defaultValue, onChange, rows = 4, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const rootClass = useControlClasses(className)
+  const uiDirection = useDocumentDirection()
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? '')
   return (
     <Textarea
       resize="vertical"
       {...(rest as Omit<TextareaProps, 'size'>)}
+      root={{ dir: uiDirection }}
+      textarea={{ dir: String(value ?? uncontrolledValue) ? 'auto' : uiDirection }}
       rows={rows}
       className={rootClass}
       value={value as TextareaProps['value']}
       defaultValue={defaultValue as TextareaProps['defaultValue']}
-      onChange={onChange}
+      onChange={event => {
+        setUncontrolledValue(event.currentTarget.value)
+        onChange?.(event)
+      }}
     />
   )
 }
@@ -335,7 +342,19 @@ export function Select({
   )
 }
 
-export function Checkbox({ id, label, checked, onChange, disabled }: { id: string; label: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Checkbox({
+  id,
+  label,
+  checked,
+  onChange,
+  disabled,
+}: {
+  id: string
+  label: ReactNode
+  checked: boolean
+  onChange: (v: boolean) => void
+  disabled?: boolean
+}) {
   return <FluentCheckbox id={id} label={{ children: label }} checked={checked} disabled={disabled} onChange={(_, data) => onChange(data.checked === true)} />
 }
 
@@ -415,7 +434,10 @@ export function requiredMessage(label: string, kind: 'enter' | 'select' = 'enter
 }
 
 /** Returns `{ id, message }` for empty required fields so `ValidationSummary` can link to each field. */
-export function requiredFieldErrors(fields: [label: string, value: unknown, id: string][], options: { select?: string[] } = {}): { id: string; message: string }[] {
+export function requiredFieldErrors(
+  fields: [label: string, value: unknown, id: string][],
+  options: { select?: string[] } = {},
+): { id: string; message: string }[] {
   return fields.filter(([, v]) => isBlank(v)).map(([l, , id]) => ({ id, message: requiredMessage(l, options.select?.includes(l) ? 'select' : 'enter') }))
 }
 

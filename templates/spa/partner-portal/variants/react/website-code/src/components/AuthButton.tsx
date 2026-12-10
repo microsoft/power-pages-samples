@@ -19,12 +19,21 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components'
-import { Building20Regular, ChevronDown16Regular, Form20Regular, LockClosed20Regular, Person20Regular, ShieldPerson20Regular, SignOut20Regular } from '@fluentui/react-icons'
+import {
+  Building20Regular,
+  ChevronDown16Regular,
+  Form20Regular,
+  LockClosed20Regular,
+  Person20Regular,
+  ShieldPerson20Regular,
+  SignOut20Regular,
+} from '@fluentui/react-icons'
 import { useApp } from '../store/AppStore'
 import { can, ROLE_LABELS } from '../lib/access'
 import { useAuth } from '../hooks/useAuth'
 import { useRoutePreload } from '../hooks/useRoutePreload'
 import { ON_NAVY_FG, SHELL_TEXT, SHELL_TEXT_MUTED, withAlpha } from '../theme/fluentTheme'
+import { MachineValue } from './ui'
 
 export interface AccountLink {
   label: string
@@ -33,7 +42,17 @@ export interface AccountLink {
 }
 
 /** SPA auth pages (and the server paths that forward to them); the header hides "Sign in" on these. */
-const AUTH_PATHS = ['/login', '/registration', '/redeem-invitation', '/forgot-password', '/reset-password', '/external-login-confirmation', '/signin', '/account/login', '/register']
+const AUTH_PATHS = [
+  '/login',
+  '/registration',
+  '/redeem-invitation',
+  '/forgot-password',
+  '/reset-password',
+  '/external-login-confirmation',
+  '/signin',
+  '/account/login',
+  '/register',
+]
 
 export function isAuthPage(pathname: string) {
   const p = pathname.toLowerCase()
@@ -96,9 +115,9 @@ const useStyles = makeStyles({
     ':hover:active': { color: ON_NAVY_FG, backgroundColor: withAlpha(ON_NAVY_FG, 0.14) },
     '& .fui-Button__icon': { color: 'inherit' },
   },
-  trigger: { gap: '8px', paddingInlineStart: '4px', paddingInlineEnd: '4px', textAlign: 'start' },
-  name: { display: 'block', color: 'inherit' },
-  role: { display: 'block', color: SHELL_TEXT_MUTED, fontWeight: tokens.fontWeightRegular },
+  trigger: { gap: '8px', minWidth: 0, paddingInlineStart: '4px', paddingInlineEnd: '4px', textAlign: 'start' },
+  name: { display: 'block', color: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  role: { display: 'block', color: SHELL_TEXT_MUTED, fontWeight: tokens.fontWeightRegular, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   popover: { minWidth: '280px' },
   header: {
     display: 'flex',
@@ -138,9 +157,11 @@ export function AuthButton() {
     <Menu positioning={{ position: 'below', align: 'end', offset: 6 }}>
       <MenuTrigger disableButtonEnhancement>
         <Button appearance="transparent" className={mergeClasses(s.onNavy, s.trigger)} icon={<ChevronDown16Regular />} iconPosition="after">
-          <Avatar name={displayName} color="brand" size={28} aria-hidden="true" />
-          <span className="sr-only md:not-sr-only md:block">
-            <Caption1Strong className={s.name}>{displayName}</Caption1Strong>
+          <Avatar name={displayName} color="brand" size={28} className="overflow-hidden" aria-hidden="true" />
+          <span className="sr-only min-w-0 md:not-sr-only md:block md:max-w-48">
+            <Caption1Strong className={s.name}>
+              <bdi>{displayName}</bdi>
+            </Caption1Strong>
             <Caption2 className={s.role}>{ROLE_LABELS[session.role]}</Caption2>
           </span>
         </Button>
@@ -148,11 +169,11 @@ export function AuthButton() {
       <MenuPopover className={s.popover}>
         <div className={s.header}>
           <Body1Strong as="p" className={s.block}>
-            {displayName}
+            <bdi>{displayName}</bdi>
           </Body1Strong>
           {user?.email && (
             <Caption1 as="p" className={mergeClasses(s.block, s.muted)}>
-              {user.email}
+              <MachineValue>{user.email}</MachineValue>
             </Caption1>
           )}
         </div>

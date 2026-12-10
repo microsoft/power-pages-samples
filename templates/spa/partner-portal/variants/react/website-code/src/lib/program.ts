@@ -1,7 +1,58 @@
+// SAMPLE CONTENT - replace before launch: example program tiers, funding, eligibility, policies and FAQs.
 /** Illustrative prototype estimate, not a production service-level commitment. */
 export const APPLICATION_REVIEW_TIME = '5 business days'
 
 /* Partner program content shared by Program home, Program details and FAQs. */
+
+export const PROGRAM_OVERVIEW =
+  'Receive qualified opportunities distributed by Zava, protect the deals you source with registration, and unlock co-marketing funds, technical enablement and partner support as you grow through the program tiers.'
+export const PROGRAM_DETAILS_DESCRIPTION =
+  'Every partner starts at Registered. Meet the certified-staff, revenue and customer-satisfaction criteria to move up a tier and unlock more benefits.'
+export const PARTNER_TEAM_EMAIL = 'partners@zava.com'
+
+export const PROGRAM_STATS = [
+  { value: '4', label: 'Partner tiers' },
+  { value: '180 days', label: 'Deal registration protection' },
+  { value: APPLICATION_REVIEW_TIME, label: 'Typical application review (example)' },
+  { value: 'Up to $50K', label: 'Co-marketing funds (Gold tier)' },
+]
+
+export const HOW_IT_WORKS = [
+  { title: 'Apply', desc: 'Sign in or create an account, then submit the partner registration for your organization.' },
+  { title: 'Get approved', desc: `Zava reviews your application (example review time: ${APPLICATION_REVIEW_TIME}). Approval makes you the Partner Admin.` },
+  { title: 'Start selling', desc: 'Receive distributed opportunities, register the deals you source and manage your customers in the portal.' },
+]
+
+export const APPLICATION_STEPS = [
+  {
+    title: 'Sign in or create an account',
+    desc: 'Sign in with Microsoft Entra ID or a local account, or create a new portal account. New accounts start as a Non-Partner Portal User.',
+  },
+  {
+    title: 'Complete “Register to be a partner”',
+    desc: 'Open Register to be a partner from your profile menu. Tell us your organization name, website, number of employees, competencies, target market, technologies and geographies.',
+  },
+]
+
+export const APPLICATION_STATES = [
+  { title: 'Submitted', desc: 'Your application is recorded with the date you sent it. You can review it from your profile at any time.' },
+  {
+    title: 'Under review',
+    desc: `Example review time: ${APPLICATION_REVIEW_TIME}. In this prototype, review progress is simulated on your application page; no emails are sent.`,
+  },
+  {
+    title: 'Approved or rejected',
+    desc: 'If approved, your organization becomes a partner account and you get the Partner Admin role, so you can invite colleagues. If rejected, you stay a Non-Partner Portal User and can see the decision on your application in your profile.',
+  },
+]
+
+export const RESPONSIBILITIES = [
+  'Keep your partner account, contacts and partner contact roles up to date in Parent account and Manage access.',
+  'Respond to distributed opportunities before they expire, and return those you can’t pursue so Zava can redistribute them.',
+  'Register only opportunities you sourced, and keep status, estimated revenue and close dates current.',
+  'Maintain the certified-staff, revenue and customer-satisfaction criteria for your tier.',
+  'Protect customer data and follow Zava brand and co-marketing guidelines.',
+]
 
 export const TIERS = ['Registered', 'Silver', 'Gold', 'Specialist'] as const
 
@@ -43,12 +94,7 @@ export const TIER_BENEFITS: TierRow[] = [
   {
     label: 'Partner support',
     desc: 'Help from the Zava channel team.',
-    values: [
-      'Self-service FAQs',
-      'Standard partner support',
-      'Priority partner support',
-      'Priority + specialist engineers',
-    ],
+    values: ['Self-service FAQs', 'Standard partner support', 'Priority partner support', 'Priority + specialist engineers'],
   },
 ]
 

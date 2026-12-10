@@ -77,10 +77,20 @@ export default function OpportunitySummary() {
           </>
         }
       />
-      <PageTour name="Lead review tour" steps={[
-        { title: 'Check the fit', body: 'Read the customer need, territory and estimated close date. Use the reference code to identify this lead when discussing it with your team.', target: 'lead-summary' },
-        { title: 'Decide who works the deal', body: 'Check Respond by. Accept moves the lead to your managed list; decline returns it to Zava. Reviewing this page takes neither action.' },
-      ]} />
+      <PageTour
+        name="Lead review tour"
+        steps={[
+          {
+            title: 'Check the fit',
+            body: 'Read the customer need, territory and estimated close date. Use the reference code to identify this lead when discussing it with your team.',
+            target: 'lead-summary',
+          },
+          {
+            title: 'Decide who works the deal',
+            body: 'Check Respond by. Accept moves the lead to your managed list; decline returns it to Zava. Reviewing this page takes neither action.',
+          },
+        ]}
+      />
       <div id="lead-summary" className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Panel title="Opportunity details">
           <DetailList
@@ -118,7 +128,11 @@ export default function OpportunitySummary() {
         title="Accept opportunity"
         message={
           <>
-            Move <Text as="strong" weight="semibold" className={styles.strong}>{opp.topic}</Text> to your managed opportunities and open its details.
+            Move{' '}
+            <Text as="strong" weight="semibold" className={styles.strong}>
+              <bdi>{opp.topic}</bdi>
+            </Text>{' '}
+            to your managed opportunities and open its details.
           </>
         }
         confirmLabel="Accept opportunity"

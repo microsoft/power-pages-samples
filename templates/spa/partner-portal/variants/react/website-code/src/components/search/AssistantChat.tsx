@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useDocumentDirection } from '../../hooks/useDocumentDirection'
 import {
   Badge,
   Body1,
@@ -38,7 +39,7 @@ import {
   ThumbLike20Regular,
 } from '@fluentui/react-icons'
 import { useApp } from '../../store/AppStore'
-import { AssistantIcon, AssistantMark } from './AssistantIcon'
+import { AssistantMark } from './AssistantIcon'
 import { useBottomObstruction } from '../../hooks/useBottomObstruction'
 import { useInlineFeedback } from '../../hooks/useInlineFeedback'
 import { InlineFeedback } from '../InlineFeedback'
@@ -101,73 +102,6 @@ const useStyles = makeStyles({
       width: 'auto',
       height: 'min(85dvh, calc(100dvh - 72px - var(--fab-inset, 0px)))',
     },
-  },
-  // Material 3 FAB: 24dp margin (16dp on compact windows), above page content but below dialogs.
-  // --fab-inset lifts the FAB and window above fixed bottom bars (useBottomObstruction).
-  // The FAB scales in when it (re)appears, e.g. after the chat window shrinks back into it.
-  fabWrap: {
-    position: 'fixed',
-    insetInlineEnd: '24px',
-    bottom: 'calc(24px + var(--fab-inset, 0px))',
-    zIndex: 1000,
-    '@media (max-width: 639px)': { insetInlineEnd: '16px', bottom: 'calc(16px + var(--fab-inset, 0px))' },
-    animationName: { from: { opacity: 0, transform: 'scale(0.6)' }, to: { opacity: 1, transform: 'none' } },
-    animationDuration: `${M3_DURATION.short4}ms`,
-    animationDelay: `${M3_DURATION.short2}ms`,
-    animationTimingFunction: M3_EASING.emphasized,
-    animationFillMode: 'both',
-    '@media (prefers-reduced-motion: reduce)': { animationName: 'none' },
-  },
-  // Circular FAB: 56dp, brand primary fill with on-brand icon, 24dp icon, elevation level 3 (level 4 on hover) and a
-  // state layer for hover/pressed.
-  fab: {
-    position: 'relative',
-    display: 'grid',
-    placeItems: 'center',
-    width: '56px',
-    height: '56px',
-    padding: 0,
-    borderRadius: tokens.borderRadiusCircular,
-    border: 'none',
-    cursor: 'pointer',
-    overflow: 'hidden',
-    color: tokens.colorNeutralForegroundOnBrand,
-    backgroundColor: tokens.colorBrandBackground,
-    boxShadow: '0 1px 3px rgba(20, 45, 64, 0.3), 0 4px 8px 3px rgba(20, 45, 64, 0.15)',
-    transitionProperty: 'box-shadow',
-    transitionDuration: '150ms',
-    transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
-    '::before': {
-      content: '""',
-      position: 'absolute',
-      inset: 0,
-      backgroundColor: 'currentColor',
-      opacity: 0,
-      transitionProperty: 'opacity',
-      transitionDuration: '150ms',
-      pointerEvents: 'none',
-    },
-    ':hover': { boxShadow: '0 2px 3px rgba(20, 45, 64, 0.3), 0 6px 10px 4px rgba(20, 45, 64, 0.15)' },
-    ':hover::before': { opacity: 0.08 },
-    ':active::before': { opacity: 0.1 },
-    ':active': { boxShadow: '0 1px 3px rgba(20, 45, 64, 0.3), 0 4px 8px 3px rgba(20, 45, 64, 0.15)' },
-    ':focus-visible': { outlineWidth: '2px', outlineStyle: 'solid', outlineColor: tokens.colorBrandStroke1, outlineOffset: '2px' },
-    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0.01ms' },
-  },
-  fabIcon: { display: 'flex', width: '24px', height: '24px', fontSize: '24px' },
-  fabDot: {
-    position: 'absolute',
-    top: '1px',
-    insetInlineEnd: '1px',
-    width: '12px',
-    height: '12px',
-    borderRadius: tokens.borderRadiusCircular,
-    backgroundColor: tokens.colorPaletteDarkOrangeBorderActive,
-    border: `2px solid ${tokens.colorNeutralBackground1}`,
-    animationName: { from: { transform: 'scale(0)' }, to: { transform: 'none' } },
-    animationDuration: `${M3_DURATION.short4}ms`,
-    animationTimingFunction: M3_EASING.emphasized,
-    '@media (prefers-reduced-motion: reduce)': { animationName: 'none' },
   },
   // New turns (and answers replacing their loading placeholder) fade up into the conversation once.
   enter: {
@@ -413,7 +347,13 @@ function AnswerActions({ answer }: { answer: AssistantAnswer }) {
   return (
     <>
       <div className={s.tools}>
-        <Caption1>AI-generated · check before acting</Caption1>
+        <Caption1>
+          {answer.source === 'records'
+            ? 'Based on records you can access'
+            : answer.source === 'program'
+              ? 'Partner program guidance'
+              : 'AI-generated · check before acting'}
+        </Caption1>
         <span className="flex-1" />
         <Tooltip content={copied ? 'Copied' : 'Copy answer'} relationship="label">
           <Button size="small" appearance="subtle" icon={copied ? <Checkmark20Regular /> : <Copy20Regular />} onClick={() => void copy()} />
@@ -475,19 +415,19 @@ function answerText(answer: AssistantAnswer) {
     .join('\n\n')
 }
 
-/** closed = only the always-visible FAB; panel = floating window; full = full-screen modal. */
+/** closed = header/search access; panel = floating window; full = full-screen modal. */
 export type ChatMode = 'closed' | 'full' | 'panel'
 
 /**
  * Partner assistant opened from global search (Ask row, ✦ button, prompts, results page).
  * - full: full-screen modal chat. Back/Esc return to where it was opened from (search, or the floating window when
- *   expanded from it); "Restore to chat window" docks it; Close collapses to the FAB.
+ *   expanded from it); "Restore to chat window" docks it; Close returns focus to header/search.
  * - panel: non-modal floating chat window that stays open while the user browses (New chat, Expand, Close; Esc closes).
- * - closed: only the always-visible circular Material 3 FAB, which opens the window and shows a dot for unread answers.
+ * - closed: header/search opens the retained conversation and indicates unread answers.
  * Close never discards the conversation; New chat does.
  * Links in the answer open their page and dock a full-screen chat into the floating window, so the conversation
  * is never lost. The thread lives in the parent; a trailing user turn without a reply is answered on open.
- * Live sites use the Copilot Studio agent; mock mode answers locally from the seed data.
+ * Live record answers use scoped server reads; the connected agent remains available for other questions.
  */
 export function AssistantChat({
   ...props
@@ -498,18 +438,51 @@ export function AssistantChat({
   setTurns: (fn: (t: ChatTurn[]) => ChatTurn[]) => void
   onBack: () => void
   onOpenItem: (item: SearchItem) => void
+  onRestoreFocus: () => void
+  onUnreadChange: (unread: boolean) => void
 }) {
-  const { mode, session } = useApp()
-  return mode === 'live' ? <PartnerBotAssistant key={`${session.role}:${session.contact?.id ?? ''}`} {...props} /> : <MockAssistantChat {...props} />
+  const { mode: dataMode } = useApp()
+  const [agentOpen, setAgentOpen] = useState(false)
+  const [agentStarted, setAgentStarted] = useState(false)
+  const [agentTurns, setAgentTurns] = useState<ChatTurn[]>([])
+  const openAgent = (question?: string) => {
+    if (question) setAgentTurns(turns => [...turns, { id: nextTurnId(), role: 'user', text: question }])
+    setAgentStarted(true)
+    setAgentOpen(true)
+  }
+  return (
+    <>
+      <RecordAssistantChat
+        {...props}
+        mode={agentOpen ? 'closed' : props.mode}
+        onRestoreFocus={agentOpen ? () => {} : props.onRestoreFocus}
+        onOpenAgent={dataMode === 'live' ? openAgent : undefined}
+      />
+      {dataMode === 'live' && agentStarted && (
+        <PartnerBotAssistant
+          {...props}
+          mode={agentOpen ? props.mode : 'closed'}
+          turns={agentTurns}
+          setTurns={setAgentTurns}
+          onBack={() => setAgentOpen(false)}
+          onRestoreFocus={agentOpen ? props.onRestoreFocus : () => {}}
+          onRecordsBack={() => setAgentOpen(false)}
+        />
+      )}
+    </>
+  )
 }
 
-function MockAssistantChat({
+function RecordAssistantChat({
   mode,
   onModeChange,
   turns,
   setTurns,
   onBack,
   onOpenItem,
+  onRestoreFocus,
+  onUnreadChange,
+  onOpenAgent,
 }: {
   mode: ChatMode
   onModeChange: (mode: ChatMode) => void
@@ -517,10 +490,14 @@ function MockAssistantChat({
   setTurns: (fn: (t: ChatTurn[]) => ChatTurn[]) => void
   onBack: () => void
   onOpenItem: (item: SearchItem) => void
+  onRestoreFocus: () => void
+  onUnreadChange: (unread: boolean) => void
+  onOpenAgent?: (question?: string) => void
 }) {
   const s = useStyles()
-  const { db, session } = useApp()
+  const { db, session, mode: dataMode } = useApp()
   const [draft, setDraft] = useState('')
+  const uiDirection = useDocumentDirection()
   const [seenAnswers, setSeenAnswers] = useState(0)
   // Each surface owns its refs: during a crossfade both are mounted, and a shared ref would be nulled when the
   // outgoing surface unmounts, breaking composer sizing and auto-scroll in the surface that stays.
@@ -528,17 +505,16 @@ function MockAssistantChat({
   const fullScrollRef = useRef<HTMLDivElement>(null)
   const windowInputRef = useRef<HTMLTextAreaElement>(null)
   const fullInputRef = useRef<HTMLTextAreaElement>(null)
-  const fabRef = useRef<HTMLButtonElement>(null)
   useAssistantReply(turns, setTurns, { db, session })
   const pending = turns.some(t => t.role === 'assistant' && !t.answer && !t.error)
   const answers = turns.filter(t => t.role === 'assistant' && (t.answer || t.error)).length
-  const visible = mode === 'full' || mode === 'panel'
   const { inset: bottomInset, modalOpen } = useBottomObstruction()
   // The floating window is hidden (not closed) while a page dialog is open; answers then are not "seen".
   const onScreen = mode === 'full' || (mode === 'panel' && !modalOpen)
   // Answers read in the window or full screen count as seen (adjusted during render, not in an effect).
   if (onScreen && seenAnswers !== answers) setSeenAnswers(answers)
   const unread = !onScreen && answers > seenAnswers
+  useEffect(() => onUnreadChange(unread), [unread, onUnreadChange])
   // Where full screen was opened from: search (Back to search) or the floating window (expanded).
   const [modeHistory, setModeHistory] = useState<{ last: ChatMode; origin: 'search' | 'panel' }>({ last: mode, origin: 'search' })
   let origin = modeHistory.origin
@@ -574,7 +550,7 @@ function MockAssistantChat({
     if (el) el.scrollTop = el.scrollHeight
   }, [turns, mode])
 
-  // Focus follows the mode: the composer when the chat is shown, the floating button when minimized.
+  // Focus follows the composer when shown and the header/search launcher when closed.
   const previousMode = useRef(mode)
   useEffect(() => {
     const prev = previousMode.current
@@ -583,12 +559,12 @@ function MockAssistantChat({
     const id = window.setTimeout(() => {
       if (mode === 'full') fullInputRef.current?.focus()
       else if (mode === 'panel') windowInputRef.current?.focus()
-      else if (mode === 'closed' && (prev === 'panel' || prev === 'full')) fabRef.current?.focus()
+      else if (mode === 'closed' && (prev === 'panel' || prev === 'full')) onRestoreFocus()
     }, 0)
     return () => window.clearTimeout(id)
-  }, [mode])
+  }, [mode, onRestoreFocus])
 
-  /** Close = collapse to the FAB; the conversation is kept. */
+  /** Closing keeps the conversation. */
   const close = () => onModeChange('closed')
   /** Esc / Back in full screen: return to where it was opened from. */
   const stepBack = () => (fromPanel ? onModeChange('panel') : onBack())
@@ -620,6 +596,13 @@ function MockAssistantChat({
         </Button>
       </Tooltip>
     )
+    const agentButton = onOpenAgent && (
+      <Tooltip content="Chat with connected agent" relationship="label">
+        <Button appearance="subtle" icon={<QuestionCircle16Regular />} onClick={() => onOpenAgent()}>
+          {!compact && 'Connected agent'}
+        </Button>
+      </Tooltip>
+    )
     const title = (
       <span className={s.title}>
         <AssistantMark size={compact ? 28 : 32} />
@@ -637,11 +620,12 @@ function MockAssistantChat({
       <div className={s.top}>
         {!fromPanel && (
           <Tooltip content="Back to search" relationship="label">
-            <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={onBack} />
+            <Button appearance="subtle" icon={<ArrowLeft20Regular className="bidi-progress-icon" />} onClick={onBack} />
           </Tooltip>
         )}
         {title}
         <span className="flex-1" />
+        {agentButton}
         {newChat}
         <Tooltip content="Restore to chat window" relationship="label">
           <Button appearance="subtle" icon={<ArrowMinimize20Regular />} onClick={() => onModeChange('panel')} />
@@ -654,6 +638,7 @@ function MockAssistantChat({
       <div className={mergeClasses(s.top, s.topCompact)}>
         {title}
         <span className="flex-1" />
+        {agentButton}
         {newChat}
         <Tooltip content="Expand to full screen" relationship="label">
           <Button appearance="subtle" icon={<ArrowMaximize20Regular />} onClick={() => onModeChange('full')} />
@@ -699,7 +684,7 @@ function MockAssistantChat({
                   t.role === 'user' ? (
                     <Appear key={t.id} first={!seen.turns.has(t.id)} className={s.user} enterClassName={s.enter}>
                       <span className={s.srOnly}>You: </span>
-                      {t.text}
+                      <bdi>{t.text}</bdi>
                     </Appear>
                   ) : (
                     <Appear key={t.id} first={!seen.turns.has(t.id)} className={s.answer} enterClassName={s.enter}>
@@ -715,11 +700,22 @@ function MockAssistantChat({
                           <>
                             <AnswerView answer={t.answer} onCite={onOpenItem} />
                             <AnswerActions answer={t.answer} />
+                            {onOpenAgent && ['unknown', 'none'].includes(t.answer.intent) && (
+                              <Button
+                                appearance="outline"
+                                onClick={() => {
+                                  const question = turns[i - 1]
+                                  onOpenAgent(question?.role === 'user' ? question.text : undefined)
+                                }}
+                              >
+                                Ask connected agent
+                              </Button>
+                            )}
                             {i === lastAnswerIndex && t.answer.followUps.length > 0 && (
                               <div className={s.follow} role="group" aria-label="Suggested follow-ups">
                                 {t.answer.followUps.map(f => (
                                   <Button key={f} appearance="outline" onClick={() => send(f)} disabled={pending}>
-                                    {f}
+                                    <bdi>{f}</bdi>
                                   </Button>
                                 ))}
                               </div>
@@ -754,6 +750,7 @@ function MockAssistantChat({
               </label>
               <textarea
                 id={inputId}
+                dir={draft ? 'auto' : uiDirection}
                 ref={compact ? windowInputRef : fullInputRef}
                 className={s.textarea}
                 rows={1}
@@ -767,31 +764,17 @@ function MockAssistantChat({
               <Button type="submit" appearance="primary" icon={<Send20Filled />} aria-label="Send" disabled={!draft.trim() || pending} />
             </form>
             <Caption1 className={s.disclaimer}>
-              {compact
-                ? 'AI-generated — check before acting. Uses only records you can access.'
-                : `AI-generated answers can be wrong — check before acting. Uses only records you can access as ${ROLE_LABELS[session.role]} and never changes data.`}
+              {dataMode === 'live'
+                ? 'Record answers use only records you can access. Use the connected agent for other questions.'
+                : compact
+                  ? 'AI-generated — check before acting. Uses only records you can access.'
+                  : `AI-generated answers can be wrong — check before acting. Uses only records you can access as ${ROLE_LABELS[session.role]} and never changes data.`}
             </Caption1>
           </div>
         </div>
       </>
     )
   }
-
-  const fabButton = (
-    <button
-      ref={fabRef}
-      type="button"
-      data-assistant-fab=""
-      className={s.fab}
-      aria-label={unread ? 'Open Partner assistant, new answer' : 'Open Partner assistant'}
-      aria-haspopup="dialog"
-      onClick={() => onModeChange('panel')}
-    >
-      <span className={s.fabIcon} aria-hidden="true">
-        <AssistantIcon size={24} />
-      </span>
-    </button>
-  )
 
   return (
     <>
@@ -801,18 +784,26 @@ function MockAssistantChat({
         surfaceMotion={{ children: (_, motion) => <ChatFullScreenMotion {...motion} origin={origin} /> }}
         onOpenChange={(_, data) => {
           if (data.open) return
-          // Esc steps back one level (to search or the window); anything else collapses to the FAB.
+          // Esc steps back one level (to search or the window); anything else closes.
           if (data.type === 'escapeKeyDown') stepBack()
           else close()
         }}
       >
-        <DialogSurface className={s.surface} aria-labelledby="assistant-title" data-assistant-surface="">
+        {/* bidi-physical: Inline viewport anchoring avoids Griffel mirroring and covers the stable scrollbar gutter; verify=ltr,rtl */}
+        <DialogSurface
+          className={s.surface}
+          style={{ inset: '0 auto 0 0' }}
+          aria-labelledby="assistant-title"
+          data-assistant-surface=""
+          inert={mode !== 'full'}
+          aria-hidden={mode !== 'full' || undefined}
+        >
           {/* Keeps its content while fading out after Restore; Fluent unmounts the surface once the exit ends. */}
           {renderBody(false)}
         </DialogSurface>
       </Dialog>
 
-      {/* Close shrinks the window back into the FAB. Expanding keeps it mounted, fading out under the incoming
+      {/* Expanding keeps the window mounted, fading out under the incoming
           full-screen surface (a crossfade). It is inert and hidden from assistive tech while it animates out. */}
       <Portal>
         <ChatWindowMotion visible={mode === 'panel'} exitTo={mode === 'full' ? 'full' : 'fab'} appear unmountOnExit>
@@ -837,17 +828,6 @@ function MockAssistantChat({
           </section>
         </ChatWindowMotion>
       </Portal>
-
-      {!visible && !modalOpen && (
-        <Portal>
-          <div className={s.fabWrap} style={insetStyle}>
-            <Tooltip content="Partner assistant" relationship="inaccessible">
-              {fabButton}
-            </Tooltip>
-            {unread && <span className={s.fabDot} aria-hidden="true" />}
-          </div>
-        </Portal>
-      )}
     </>
   )
 }

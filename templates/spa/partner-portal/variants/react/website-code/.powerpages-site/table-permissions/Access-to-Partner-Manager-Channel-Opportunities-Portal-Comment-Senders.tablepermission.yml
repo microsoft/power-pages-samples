@@ -1,0 +1,15 @@
+adx_entitypermission_webrole:
+- a83de8fe-a694-496e-a654-e49c34e2ebf6
+- d1bc4702-d965-4d5c-8f6a-ad5e6cbd39f4
+append: false
+appendto: false
+create: false
+delete: false
+entitylogicalname: activityparty
+entityname: Access to Partner Manager Channel Opportunities Portal Comment Senders
+id: e05c6303-4bc5-4b2b-a46b-2058f2a9694e
+parententitypermission: 18c69d22-facf-4600-9ae2-1b1825b8b416
+parentrelationship: adx_portalcomment_activity_parties
+read: true
+scope: 756150003
+write: false

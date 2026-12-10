@@ -15,6 +15,7 @@ import {
 } from '@fluentui/react-components'
 import { ArrowSort16Regular, ChevronLeft20Regular, ChevronRight20Regular } from '@fluentui/react-icons'
 import { EmptyState, useIsNarrow } from './ui'
+import { formatNumber } from '../lib/format'
 
 export interface Column<T> {
   key: string
@@ -35,6 +36,11 @@ export interface DataTableEmpty {
 export interface TablePosition {
   page: number
   sort?: { key: string; dir: 'asc' | 'desc' }
+}
+
+function renderValue<T>(column: Column<T>, row: T) {
+  const value = column.render(row)
+  return typeof value === 'string' || typeof value === 'number' ? <bdi>{value}</bdi> : value
 }
 
 const useStyles = makeStyles({
@@ -252,9 +258,7 @@ export function DataTable<T>({
   const sortId = useId()
   const [localSort, setLocalSort] = useState(initialSort)
   const [localPage, setLocalPage] = useState(0)
-  const sort = navigation
-    ? (columns.some(c => c.key === navigation.sort?.key && c.sortValue) ? navigation.sort : initialSort)
-    : localSort
+  const sort = navigation ? (columns.some(c => c.key === navigation.sort?.key && c.sortValue) ? navigation.sort : initialSort) : localSort
   const page = navigation?.page ?? localPage
   const setSort = (next: TablePosition['sort']) => {
     if (navigation) navigation.onChange({ page: 0, sort: next })
@@ -298,19 +302,19 @@ export function DataTable<T>({
   )
 
   const total = sorted.length
-  const countText = `${total} ${total === 1 ? 'record' : 'records'}`
+  const countText = `${formatNumber(total)} ${total === 1 ? 'record' : 'records'}`
 
   const footer = (
     <div className={styles.footer}>
       <span role="status" aria-live="polite" aria-atomic="true">
-        {total > pageSize ? `${current * pageSize + 1}–${Math.min(total, (current + 1) * pageSize)} of ${countText}` : countText}
+        {total > pageSize ? `${formatNumber(current * pageSize + 1)}–${formatNumber(Math.min(total, (current + 1) * pageSize))} of ${countText}` : countText}
       </span>
       {total > pageSize && (
         <div className={styles.pager}>
           <Button
             appearance="subtle"
             className={styles.pagerButton}
-            icon={<ChevronLeft20Regular />}
+            icon={<ChevronLeft20Regular className="bidi-progress-icon" />}
             disabled={current === 0}
             onClick={() => setPage(current - 1)}
           >
@@ -319,7 +323,7 @@ export function DataTable<T>({
           <Button
             appearance="subtle"
             className={styles.pagerButton}
-            icon={<ChevronRight20Regular />}
+            icon={<ChevronRight20Regular className="bidi-progress-icon" />}
             iconPosition="after"
             disabled={current >= pageCount - 1}
             onClick={() => setPage(current + 1)}
@@ -373,13 +377,13 @@ export function DataTable<T>({
                 const [first, ...rest] = columns
                 return (
                   <li key={rowKey(row)} className={styles.card}>
-                    {first && <div className={styles.cardTitle}>{first.render(row)}</div>}
+                    {first && <div className={styles.cardTitle}>{renderValue(first, row)}</div>}
                     {rest.length > 0 && (
                       <dl className={styles.cardFields}>
                         {rest.map(c => (
                           <div key={c.key} style={{ display: 'contents' }}>
                             <dt className={styles.cardTerm}>{c.header}</dt>
-                            <dd className={styles.cardValue}>{c.render(row)}</dd>
+                            <dd className={styles.cardValue}>{renderValue(c, row)}</dd>
                           </div>
                         ))}
                       </dl>
@@ -435,7 +439,7 @@ export function DataTable<T>({
                   <TableRow key={rowKey(row)}>
                     {columns.map(c => (
                       <TableCell key={c.key} className={mergeClasses(styles.cell, isNumeric(c) && styles.numeric, c.className)}>
-                        {c.render(row)}
+                        {renderValue(c, row)}
                       </TableCell>
                     ))}
                     {actions && <TableCell className={mergeClasses(styles.cell, styles.actionsCell)}>{actions(row)}</TableCell>}

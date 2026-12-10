@@ -27,6 +27,7 @@ import {
   makeStyles,
   mergeClasses,
   tokens,
+  useRestoreFocusTarget,
 } from '@fluentui/react-components'
 import {
   ArrowReset20Regular,
@@ -42,7 +43,7 @@ import {
 import { useApp } from '../store/AppStore'
 import { KEEP_NOTICE } from '../lib/notice'
 import { PageNotice } from './PageNotice'
-import { useMediaQuery } from './ui'
+import { MachineValue, useMediaQuery } from './ui'
 import { AuthButton, isAuthPage, useAccountLinks, useSignInLink, useSignOut } from './AuthButton'
 import { useSessionKeepAlive } from '../hooks/useSessionKeepAlive'
 import { useRoutePreload } from '../hooks/useRoutePreload'
@@ -87,7 +88,6 @@ interface NavGroup {
 /** Light focus ring for controls rendered on the navy shell (portalled popovers keep the default). */
 const ON_NAVY_VARS = onNavyFocusVars(SHELL_NAVY)
 
-
 const useStyles = makeStyles({
   root: { minHeight: '100dvh' },
   header: { backgroundColor: SHELL_NAVY, position: 'sticky', top: 0, zIndex: 50 },
@@ -103,8 +103,20 @@ const useStyles = makeStyles({
     outlineOffset: '2px',
     ':focus-visible': { outline: `2px solid ${ON_NAVY_FG}` },
   },
-  logoMark: { width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: SHELL_BRAND_MARK },
-  logoTitle: { display: 'block', color: ON_NAVY_FG },
+  logoMark: {
+    width: '28px',
+    height: '28px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SHELL_BRAND_MARK,
+    '@media (max-width: 359.98px)': { display: 'none' },
+  },
+  logoTitle: {
+    display: 'block',
+    color: ON_NAVY_FG,
+    '@media (max-width: 767.98px)': { maxWidth: '7rem', whiteSpace: 'normal' },
+  },
   logoSub: { display: 'block', color: withAlpha(ON_NAVY_FG, 0.7) },
   navGroup: { display: 'flex', alignItems: 'stretch', alignSelf: 'stretch', borderBottom: '2px solid transparent', borderTop: '2px solid transparent' },
   navGroupActive: { borderBottomColor: SHELL_ACCENT },
@@ -138,8 +150,14 @@ const useStyles = makeStyles({
     '& .fui-Button__icon': { color: 'inherit' },
   },
   protoCompact: { minHeight: '40px' },
-  protoTrigger: { color: PROTOTYPE_BAR_FG, fontWeight: tokens.fontWeightSemibold, ':hover': { color: PROTOTYPE_BAR_FG_HOVER }, ':hover:active': { color: PROTOTYPE_BAR_FG_HOVER } },
-  protoSurface: { display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '260px' },
+  protoTrigger: {
+    color: PROTOTYPE_BAR_FG,
+    fontWeight: tokens.fontWeightSemibold,
+    ':hover': { color: PROTOTYPE_BAR_FG_HOVER },
+    ':hover:active': { color: PROTOTYPE_BAR_FG_HOVER },
+  },
+  protoSurface: { display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 'min(260px, calc(100vw - 32px))', maxWidth: 'calc(100vw - 32px)' },
+  roleSelect: { minWidth: 0, maxWidth: '100%', flexGrow: 1 },
   footerLink: {
     color: SHELL_TEXT,
     fontSize: 'inherit',
@@ -171,7 +189,14 @@ const useStyles = makeStyles({
     },
   },
   drawerGroup: { fontWeight: tokens.fontWeightSemibold },
-  drawerSub: { marginInlineStart: '12px', paddingInlineStart: '4px', borderInlineStartWidth: '1px', borderInlineStartStyle: 'solid', borderInlineStartColor: tokens.colorNeutralStroke2, marginBottom: '8px' },
+  drawerSub: {
+    marginInlineStart: '12px',
+    paddingInlineStart: '4px',
+    borderInlineStartWidth: '1px',
+    borderInlineStartStyle: 'solid',
+    borderInlineStartColor: tokens.colorNeutralStroke2,
+    marginBottom: '8px',
+  },
   drawerIcon: { display: 'flex', color: tokens.colorNeutralForeground2 },
   drawerUser: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px' },
   drawerUserText: { display: 'flex', flexDirection: 'column', minWidth: 0, overflowWrap: 'anywhere' },
@@ -202,7 +227,7 @@ function Logo() {
         </svg>
       </span>
       <span>
-        <Body1Strong className={s.logoTitle}>Partner Portal</Body1Strong>
+        <Body1Strong className={s.logoTitle}>Modern Partner Portal</Body1Strong>
         <Caption2 className={s.logoSub}>Zava</Caption2>
       </span>
     </a>
@@ -236,7 +261,12 @@ function useNavGroups(): NavGroup[] {
       overviewDesc: 'Your pipeline at a glance',
       show: can(role, 'opportunities'),
       items: [
-        { label: 'Distributed opportunities', to: '/opportunities/distributed-opportunities/', desc: 'Delivered by Zava — accept or decline', show: can(role, 'distributed') },
+        {
+          label: 'Distributed opportunities',
+          to: '/opportunities/distributed-opportunities/',
+          desc: 'Delivered by Zava — accept or decline',
+          show: can(role, 'distributed'),
+        },
         { label: 'Managed opportunities', to: '/opportunities/managed-opportunities/', desc: 'Your accepted, registered and collaborative pipeline' },
         { label: 'Create opportunity', to: '/opportunities/managed-opportunities/create-opportunity/', desc: 'Add a partner-sourced opportunity' },
       ],
@@ -302,7 +332,16 @@ function NavMenu({ group }: { group: NavGroup }) {
   if (!group.items) {
     return (
       <div className={mergeClasses(s.navGroup, active && s.navGroupActive)}>
-        <Button {...preload(group.to)} as="a" href={group.to} onClick={onClick(group.to)} appearance="transparent" icon={group.icon} aria-current={active ? 'page' : undefined} className={btnClass}>
+        <Button
+          {...preload(group.to)}
+          as="a"
+          href={group.to}
+          onClick={onClick(group.to)}
+          appearance="transparent"
+          icon={group.icon}
+          aria-current={active ? 'page' : undefined}
+          className={btnClass}
+        >
           {group.label}
         </Button>
       </div>
@@ -325,7 +364,13 @@ function NavMenu({ group }: { group: NavGroup }) {
             {items.map(item => {
               const itemActive = item.to === current
               return (
-                <MenuItem {...preload(item.to)} key={item.to} onClick={() => navigate(item.to)} aria-current={itemActive ? 'page' : undefined} className={itemActive ? s.menuItemActive : undefined}>
+                <MenuItem
+                  {...preload(item.to)}
+                  key={item.to}
+                  onClick={() => navigate(item.to)}
+                  aria-current={itemActive ? 'page' : undefined}
+                  className={itemActive ? s.menuItemActive : undefined}
+                >
                   <span className={s.menuItemText}>
                     <Body1Strong>{item.label}</Body1Strong>
                     {item.desc && <Caption1 className={s.menuItemDesc}>{item.desc}</Caption1>}
@@ -347,15 +392,15 @@ function RoleSwitcher({ id, size }: { id: string; size: 'small' | 'medium' }) {
   const [announcement, setAnnouncement] = useState('')
   // A contact signed in via invitation/approval is not a seed persona; show it as its own option so
   // choosing any persona (even the same role) fires onChange and switches back to the seed persona.
-  const customContact =
-    session.role !== 'anonymous' && session.contact && session.contact.id !== ROLE_PERSONA[session.role] ? session.contact : undefined
+  const customContact = session.role !== 'anonymous' && session.contact && session.contact.id !== ROLE_PERSONA[session.role] ? session.contact : undefined
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex flex-wrap items-center gap-2 min-w-0">
       <Label htmlFor={id} size={size} className={s.protoText}>
         Viewing as
       </Label>
       <Select
         id={id}
+        className={s.roleSelect}
         size={size}
         value={customContact ? 'custom' : session.role}
         onChange={(_, data) => {
@@ -364,16 +409,14 @@ function RoleSwitcher({ id, size }: { id: string; size: 'small' | 'medium' }) {
           setAnnouncement(`Now viewing as ${ROLE_LABELS[data.value as Role]}.`)
         }}
       >
-        {customContact && (
-          <option value="custom">
-            {`${customContact.firstName} ${customContact.lastName} (${ROLE_LABELS[session.role]})`}
-          </option>
-        )}
-        {(Object.keys(ROLE_LABELS) as Role[]).filter(r => r === 'anonymous' || ROLE_PERSONA[r]).map(r => (
-          <option key={r} value={r}>
-            {ROLE_LABELS[r]}
-          </option>
-        ))}
+        {customContact && <option value="custom">{`${customContact.firstName} ${customContact.lastName} (${ROLE_LABELS[session.role]})`}</option>}
+        {(Object.keys(ROLE_LABELS) as Role[])
+          .filter(r => r === 'anonymous' || ROLE_PERSONA[r])
+          .map(r => (
+            <option key={r} value={r}>
+              {ROLE_LABELS[r]}
+            </option>
+          ))}
       </Select>
       <span role="status" className="sr-only">
         {announcement}
@@ -454,7 +497,13 @@ function Footer() {
         <nav aria-label="Footer">
           <ul className="flex flex-wrap gap-x-6 gap-y-1">
             <li>
-              <RouterLink data-tour-replay="" to={{ pathname: '/', search: query.toString(), hash: home ? location.hash : '' }} state={home ? location.state : null} replace={home} className={s.footerLink}>
+              <RouterLink
+                data-tour-replay=""
+                to={{ pathname: '/', search: query.toString(), hash: home ? location.hash : '' }}
+                state={home ? location.state : null}
+                replace={home}
+                className={s.footerLink}
+              >
                 Replay site tour
               </RouterLink>
             </li>
@@ -490,7 +539,7 @@ function MobileNav({ groups, open, onClose }: { groups: NavGroup[]; open: boolea
     <OverlayDrawer open={open} onOpenChange={(_, data) => !data.open && onClose()} position="start" aria-label="Navigation">
       <DrawerHeader>
         <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close navigation menu" icon={<Dismiss24Regular />} onClick={onClose} />}>
-          Partner Portal
+          Modern Partner Portal
         </DrawerHeaderTitle>
       </DrawerHeader>
       <DrawerBody>
@@ -502,7 +551,13 @@ function MobileNav({ groups, open, onClose }: { groups: NavGroup[]; open: boolea
               const groupCurrent = isActive(pathname, g) && !currentItem
               return (
                 <li key={g.id}>
-                  <Link {...preload(g.to)} href={g.to} onClick={onClick(g.to, onClose)} className={mergeClasses(s.drawerLink, s.drawerGroup)} aria-current={groupCurrent ? 'page' : undefined}>
+                  <Link
+                    {...preload(g.to)}
+                    href={g.to}
+                    onClick={onClick(g.to, onClose)}
+                    className={mergeClasses(s.drawerLink, s.drawerGroup)}
+                    aria-current={groupCurrent ? 'page' : undefined}
+                  >
                     <span className={s.drawerIcon} aria-hidden="true">
                       {g.icon}
                     </span>
@@ -512,7 +567,13 @@ function MobileNav({ groups, open, onClose }: { groups: NavGroup[]; open: boolea
                     <ul className={s.drawerSub}>
                       {items.map(i => (
                         <li key={i.to}>
-                          <Link {...preload(i.to)} href={i.to} onClick={onClick(i.to, onClose)} className={s.drawerLink} aria-current={i.to === currentItem ? 'page' : undefined}>
+                          <Link
+                            {...preload(i.to)}
+                            href={i.to}
+                            onClick={onClick(i.to, onClose)}
+                            className={s.drawerLink}
+                            aria-current={i.to === currentItem ? 'page' : undefined}
+                          >
                             {i.label}
                           </Link>
                         </li>
@@ -530,8 +591,14 @@ function MobileNav({ groups, open, onClose }: { groups: NavGroup[]; open: boolea
             <div className={s.drawerUser}>
               <Avatar name={name} color="brand" size={36} aria-hidden="true" />
               <span className={s.drawerUserText}>
-                <Body1Strong className={s.block}>{name}</Body1Strong>
-                {session.contact?.email && <Caption1 className={mergeClasses(s.block, s.menuItemDesc)}>{session.contact.email}</Caption1>}
+                <Body1Strong className={s.block}>
+                  <bdi>{name}</bdi>
+                </Body1Strong>
+                {session.contact?.email && (
+                  <Caption1 className={mergeClasses(s.block, s.menuItemDesc)}>
+                    <MachineValue>{session.contact.email}</MachineValue>
+                  </Caption1>
+                )}
                 <Caption1 className={mergeClasses(s.block, s.menuItemDesc)}>{ROLE_LABELS[session.role]}</Caption1>
               </span>
             </div>
@@ -549,7 +616,13 @@ function MobileNav({ groups, open, onClose }: { groups: NavGroup[]; open: boolea
                     <ul>
                       {sec.links.map(l => (
                         <li key={l.to}>
-                          <Link {...preload(l.to)} href={l.to} onClick={onClick(l.to, onClose)} className={s.drawerLink} aria-current={l.to === currentAccount ? 'page' : undefined}>
+                          <Link
+                            {...preload(l.to)}
+                            href={l.to}
+                            onClick={onClick(l.to, onClose)}
+                            className={s.drawerLink}
+                            aria-current={l.to === currentAccount ? 'page' : undefined}
+                          >
                             <span className={s.drawerIcon} aria-hidden="true">
                               {l.icon}
                             </span>
@@ -595,11 +668,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { mode } = useApp()
   const groups = useNavGroups()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const restoreNavigationFocus = useRestoreFocusTarget()
   const [searching, setSearching] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   const location = useLocation()
   const destination = `${location.pathname}?id=${new URLSearchParams(location.search).get('id') ?? ''}`
-  const previousDestination = useRef(destination)
+  const previousDestination = useRef<string | null>(null)
   const navigateTo = useNavigate()
   // Live only: keeps the Power Pages session alive during SPA navigation; on expiry, back to sign-in.
   const onSessionExpired = useCallback(() => navigateTo('/login?sessionExpired=true'), [navigateTo])
@@ -607,7 +681,6 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (previousDestination.current === destination) return
-    previousDestination.current = destination
     setMobileOpen(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
     const main = mainRef.current
@@ -618,12 +691,16 @@ export default function Layout({ children }: { children: ReactNode }) {
       if (!heading?.getClientRects().length) return
       heading.tabIndex = -1
       heading.focus({ preventScroll: true })
+      previousDestination.current = destination
       observer.disconnect()
     }
     const observer = new MutationObserver(focusHeading)
     observer.observe(main, { childList: true, subtree: true })
     const frame = requestAnimationFrame(focusHeading)
-    return () => { observer.disconnect(); cancelAnimationFrame(frame) }
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [destination])
 
   return (
@@ -633,7 +710,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </a>
       {mode !== 'live' && <PrototypeBar />}
       <header className={s.header} style={ON_NAVY_VARS}>
-        <div className="max-w-[1440px] mx-auto px-6 h-14 flex items-center gap-6">
+        <div className="max-w-[1440px] mx-auto px-6 min-h-14 flex flex-wrap items-center gap-x-1 gap-y-2 md:gap-x-6">
           <span className={searching ? 'hidden md:flex' : 'flex'}>
             <Logo />
           </span>
@@ -651,6 +728,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               icon={<Navigation24Regular />}
               aria-label="Open navigation menu"
               aria-expanded={mobileOpen}
+              {...restoreNavigationFocus}
               onClick={() => setMobileOpen(true)}
             />
           </div>
@@ -660,9 +738,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">
         <PageNotice onDismissed={() => mainRef.current?.focus({ preventScroll: true })} />
         {/* Remounts the route subtree per path so each navigation gets a fresh Suspense boundary and transition. */}
-        <div key={location.pathname}>
-          {children}
-        </div>
+        <div key={location.pathname}>{children}</div>
       </main>
       <Footer />
     </div>

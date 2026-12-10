@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Accordion,
@@ -31,7 +31,7 @@ import {
 import type { ApplicationStatus, Contact, PartnerApplication } from '../../data/types'
 import { Container } from '../../components/Layout'
 import { useFormGuard } from '../../components/UnsavedChanges'
-import { Alert, AppLink, Button, PageHeader, Panel, StatusBadge } from '../../components/ui'
+import { Alert, AppLink, Button, MachineValue, PageHeader, Panel, StatusBadge } from '../../components/ui'
 import {
   Checkbox,
   FieldList,
@@ -160,6 +160,15 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
   const org = contact.parentAccountId ? db.accounts.find(a => a.id === contact.parentAccountId) : undefined
   const simulated = useInlineFeedback()
   const signInFeedback = useInlineFeedback()
+  const progressRef = useRef<HTMLOListElement>(null)
+
+  useEffect(() => {
+    const active = document.activeElement
+    // Submission removes its focused button; prototype transitions disable theirs.
+    if (active === document.body || (active instanceof HTMLButtonElement && active.disabled)) {
+      progressRef.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus()
+    }
+  }, [status])
 
   const setStatus = (next: ApplicationStatus) =>
     mutate(d => {
@@ -220,8 +229,11 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
       {status === 'Approved' && (
         <Alert tone="success" title="Your application has been approved">
           <p>
-            You are now a Partner Admin of <Text weight="semibold">{org?.name ?? application.organizationName}</Text>. You can administer your organization, its
-            partner contacts and their access.
+            You are now a Partner Admin of{' '}
+            <Text weight="semibold">
+              <bdi>{org?.name ?? application.organizationName}</bdi>
+            </Text>
+            . You can administer your organization, its partner contacts and their access.
           </p>
           {!live && (
             <div className="mt-3">
@@ -237,7 +249,7 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
                   navigate('/', KEEP_NOTICE)
                 }}
               >
-                Sign in as Partner Admin of {org?.name ?? application.organizationName}
+                Sign in as Partner Admin of <bdi>{org?.name ?? application.organizationName}</bdi>
               </Button>
               <InlineFeedback feedback={signInFeedback.feedback} className="mt-2" />
             </div>
@@ -270,7 +282,7 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
       )}
 
       <Panel title="Application status">
-        <ol className={styles.steps} aria-label="Application progress">
+        <ol ref={progressRef} className={styles.steps} aria-label="Application progress">
           {steps.map((s, i) => {
             const current = i === currentIndex
             const rejected = s === 'Rejected' && current
@@ -285,7 +297,12 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
               <Circle20Regular className={styles.iconPending} />
             )
             return (
-              <li key={s} aria-current={current ? 'step' : undefined} className={mergeClasses(styles.step, current && styles.stepCurrent)}>
+              <li
+                key={s}
+                aria-current={current ? 'step' : undefined}
+                tabIndex={current ? -1 : undefined}
+                className={mergeClasses(styles.step, current && styles.stepCurrent)}
+              >
                 <span className={styles.stepIcon} aria-hidden="true">
                   {icon}
                 </span>
@@ -305,9 +322,9 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
           items={[
             { label: 'Submitted on', value: formatDate(application.submittedOn) },
             { label: 'Name', value: fullName(contact) },
-            { label: 'Email', value: contact.email },
+            { label: 'Email', value: contact.email && <MachineValue>{contact.email}</MachineValue> },
             { label: 'Organization name', value: application.organizationName },
-            { label: 'Website', value: application.website },
+            { label: 'Website', value: application.website && <MachineValue>{application.website}</MachineValue> },
             { label: 'Number of employees', value: application.numberOfEmployees },
             { label: 'Competencies', value: application.competencies },
             { label: 'Target markets', value: application.targetMarket },
@@ -326,7 +343,7 @@ function ApplicationTracker({ contact, application }: { contact: Contact; applic
                 These controls simulate the back-office review and are not part of the real portal.
               </Caption1>
               <div className="flex flex-wrap gap-2">
-                <Button icon={<ArrowForward20Regular />} onClick={moveToReview} disabled={status !== 'Submitted'}>
+                <Button icon={<ArrowForward20Regular className="bidi-progress-icon" />} onClick={moveToReview} disabled={status !== 'Submitted'}>
                   Simulate: move to Under Review
                 </Button>
                 <Button icon={<Checkmark20Regular />} onClick={approve} disabled={status !== 'Submitted' && status !== 'Under Review'}>
@@ -465,8 +482,8 @@ function ApplicationForm({ contact }: { contact: Contact }) {
           <FieldList
             items={[
               { label: 'Job title', value: contact.jobTitle },
-              { label: 'Email', value: contact.email },
-              { label: 'Phone', value: contact.phone },
+              { label: 'Email', value: contact.email && <MachineValue>{contact.email}</MachineValue> },
+              { label: 'Phone', value: contact.phone && <MachineValue>{contact.phone}</MachineValue> },
             ]}
           />
         </FormSection>

@@ -18,37 +18,44 @@ import {
 import { ArrowRight16Regular, Checkmark16Regular, CheckmarkCircle20Regular, Dismiss16Regular, PersonAdd20Regular } from '@fluentui/react-icons'
 import { Container } from '../../components/Layout'
 import { ButtonLink, PageHeader } from '../../components/ui'
-import { CRITERIA, TIER_BENEFITS, TIERS, type TierCell, type TierRow } from '../../lib/program'
+import { CRITERIA, PROGRAM_DETAILS_DESCRIPTION, RESPONSIBILITIES, TIER_BENEFITS, TIERS, type TierCell, type TierRow } from '../../lib/program'
 import { useApp } from '../../store/AppStore'
 import { isPartnerOrgRole } from '../../lib/access'
 import { ON_NAVY_FG, SHELL_NAVY, withAlpha } from '../../theme/fluentTheme'
 import { ON_NAVY_VARS, PROGRAM_CRUMB, SectionTitle } from './ProgramHero'
 
-const RESPONSIBILITIES = [
-  'Keep your partner account, contacts and partner contact roles up to date in Parent account and Manage access.',
-  'Respond to distributed opportunities before they expire, and return those you can’t pursue so Zava can redistribute them.',
-  'Register only opportunities you sourced, and keep status, estimated revenue and close dates current.',
-  'Maintain the certified-staff, revenue and customer-satisfaction criteria for your tier.',
-  'Protect customer data and follow Zava brand and co-marketing guidelines.',
-]
-
 const useStyles = makeStyles({
-  scrollHint: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, marginBottom: tokens.spacingVerticalS, color: tokens.colorNeutralForeground2 },
+  scrollHint: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalXS,
+    marginBottom: tokens.spacingVerticalS,
+    color: tokens.colorNeutralForeground2,
+  },
   tableCard: { ...shorthands.padding('0'), overflowX: 'auto' },
   table: { minWidth: '680px' },
   sticky: {
     position: 'sticky',
-    left: 0,
+    insetInlineStart: 0,
     zIndex: 1,
     backgroundColor: tokens.colorNeutralBackground1,
-    boxShadow: `inset -${tokens.strokeWidthThin} 0 0 ${tokens.colorNeutralStroke2}`,
+    borderInlineEndWidth: tokens.strokeWidthThin,
+    borderInlineEndStyle: 'solid',
+    borderInlineEndColor: tokens.colorNeutralStroke2,
   },
   corner: { width: '30%', color: tokens.colorNeutralForeground2, fontWeight: tokens.fontWeightSemibold },
   tierHead: { verticalAlign: 'bottom', fontSize: tokens.fontSizeBase400, fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
-  tierHeadInner: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: tokens.spacingVerticalXXS, paddingTop: tokens.spacingVerticalS, paddingBottom: tokens.spacingVerticalS },
+  tierHeadInner: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: tokens.spacingVerticalXXS,
+    paddingTop: tokens.spacingVerticalS,
+    paddingBottom: tokens.spacingVerticalS,
+  },
   groupRow: { backgroundColor: tokens.colorNeutralBackground2, ':hover': { backgroundColor: tokens.colorNeutralBackground2 } },
   groupHead: { fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
-  groupLabel: { position: 'sticky', left: tokens.spacingHorizontalM },
+  groupLabel: { position: 'sticky', insetInlineStart: tokens.spacingHorizontalM },
   rowHead: { verticalAlign: 'top', paddingTop: tokens.spacingVerticalS, paddingBottom: tokens.spacingVerticalS },
   rowLabel: { display: 'block', fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
   rowDesc: { display: 'block', marginTop: tokens.spacingVerticalXXS, fontWeight: tokens.fontWeightRegular, color: tokens.colorNeutralForeground2 },
@@ -60,7 +67,13 @@ const useStyles = makeStyles({
   respItem: { display: 'flex', gap: tokens.spacingHorizontalM },
   respIcon: { display: 'flex', flexShrink: 0, color: tokens.colorNeutralForeground2, fontSize: '20px', paddingTop: '2px' },
   respText: { maxWidth: '65ch', fontSize: tokens.fontSizeBase400, lineHeight: tokens.lineHeightBase400, color: tokens.colorNeutralForeground1 },
-  cta: { backgroundColor: SHELL_NAVY, color: ON_NAVY_FG, ...shorthands.padding(tokens.spacingVerticalXL, tokens.spacingHorizontalXL), display: 'flex', flexDirection: 'column' },
+  cta: {
+    backgroundColor: SHELL_NAVY,
+    color: ON_NAVY_FG,
+    ...shorthands.padding(tokens.spacingVerticalXL, tokens.spacingHorizontalXL),
+    display: 'flex',
+    flexDirection: 'column',
+  },
   ctaTitle: { display: 'block', margin: 0, color: ON_NAVY_FG },
   ctaBody: { display: 'block', margin: 0, marginTop: tokens.spacingVerticalS, color: withAlpha(ON_NAVY_FG, 0.85), flexGrow: 1 },
 })
@@ -122,7 +135,7 @@ export default function ProgramDetails() {
     <Container>
       <PageHeader
         title="Program details"
-        description="Every partner starts at Registered. Meet the certified-staff, revenue and customer-satisfaction criteria to move up a tier and unlock more benefits."
+        description={PROGRAM_DETAILS_DESCRIPTION}
         breadcrumbs={[PROGRAM_CRUMB, { label: 'Program details' }]}
         actions={
           !isPartner && (
@@ -137,7 +150,7 @@ export default function ProgramDetails() {
         <SectionTitle id="tiers-heading" title="Tier criteria and benefits" />
         <Caption1 as="p" className={mergeClasses(styles.scrollHint, 'lg:hidden')}>
           Scroll sideways to compare all four tiers
-          <ArrowRight16Regular aria-hidden="true" />
+          <ArrowRight16Regular className="bidi-progress-icon" aria-hidden="true" />
         </Caption1>
         <Card className={styles.tableCard} tabIndex={0} role="region" aria-label="Comparison of partner tiers (scrollable)">
           <Table className={styles.table}>

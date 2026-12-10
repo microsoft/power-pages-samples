@@ -50,7 +50,7 @@ export default function ForgotPassword() {
             <Alert tone="success" title="Check your email">
               If an account exists for {sentTo}, we’ve sent a link to reset your password.
             </Alert>
-            <ButtonLink to="/login" variant="primary" icon={<ArrowLeft20Regular />}>
+            <ButtonLink to="/login" variant="primary" icon={<ArrowLeft20Regular className="bidi-progress-icon" />}>
               Back to sign in
             </ButtonLink>
           </div>

@@ -37,6 +37,7 @@ import { ON_NAVY_IMAGE_VARS } from '../program/ProgramHero'
 import { can } from '../../lib/access'
 import { useApp } from '../../store/AppStore'
 import { ON_NAVY_FG, SHELL_ACCENT, SHELL_NAVY, withAlpha } from '../../theme/fluentTheme'
+import { useDocumentDirection } from '../../hooks/useDocumentDirection'
 
 export type SignedInRole = Exclude<Role, 'anonymous'>
 
@@ -303,11 +304,15 @@ export function PasswordInput({
 }: Omit<InputProps, 'type' | 'contentAfter' | 'onChange'> & { onChange?: (e: ChangeEvent<HTMLInputElement>) => void }) {
   const styles = useAuthStyles()
   const [visible, setVisible] = useState(false)
+  const uiDirection = useDocumentDirection()
   return (
+    /* bidi-fixed: Passwords are opaque credentials whose order must not change when revealed; verify=ltr,rtl */
     <Input
       {...props}
       className={mergeClasses(styles.password, className)}
       type={visible ? 'text' : 'password'}
+      root={{ dir: uiDirection }}
+      dir="ltr"
       onChange={e => onChange?.(e)}
       contentAfter={
         <FluentButton
@@ -323,7 +328,6 @@ export function PasswordInput({
     />
   )
 }
-
 
 type NavLink = { label: string; to: string; icon: ReactElement }
 
@@ -348,7 +352,9 @@ export function SecurityNav() {
       title: 'Your account',
       links: [
         { label: 'Profile', to: '/profile/', icon: <Person20Regular /> },
-        ...(can(session.role, 'register-partner') ? [{ label: 'Register to be a partner', to: '/profile/register-to-be-a-partner/', icon: <Handshake20Regular /> }] : []),
+        ...(can(session.role, 'register-partner')
+          ? [{ label: 'Register to be a partner', to: '/profile/register-to-be-a-partner/', icon: <Handshake20Regular /> }]
+          : []),
       ],
     },
     {

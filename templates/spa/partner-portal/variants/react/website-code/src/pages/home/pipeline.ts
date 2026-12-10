@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import type { DealRegistration, Opportunity, OpportunityStatus } from '../../data/types'
 import { CLOSED_OPP_STATUSES, managedRoute, OPP_ROUTES, statusFilterFor } from '../opportunities/oppUtils'
 import { PALETTE } from '../../theme/fluentTheme'
-import { daysUntil, deadlineWindow, localIsoDate } from '../../lib/format'
+import { daysUntil, deadlineWindow, formatNumber, localIsoDate } from '../../lib/format'
 
 /**
  * Chart series from the approved home dashboard proposal (docs\home-dashboard-proposal.html, `--s-*` variables).
@@ -99,14 +99,26 @@ export function opportunityDeadlines(distributed: Opportunity[], registrations: 
   const overdueLeads = leads.filter(l => l.window === 'overdue').length
   const upcomingLeads = leads.filter(l => l.window === 'upcoming').length
   const attention = [
-    ...leads.filter(l => l.window === 'overdue' || l.window === 'upcoming').map(({ o }) => ({
-      key: o.id, type: 'Distributed opportunity response', headline: o.topic, to: OPP_ROUTES.summary(o.id),
-      action: 'Review opportunity', deadline: o.expiryDate,
-    })),
-    ...registrations.filter(r => r.status === 'Expiring').map(r => ({
-      key: r.id, type: 'Deal registration renewal', headline: r.name, to: OPP_ROUTES.details(r.opportunityId),
-      action: 'Extend registration', deadline: r.expirationDate,
-    })),
+    ...leads
+      .filter(l => l.window === 'overdue' || l.window === 'upcoming')
+      .map(({ o }) => ({
+        key: o.id,
+        type: 'Distributed opportunity response',
+        headline: o.topic,
+        to: OPP_ROUTES.summary(o.id),
+        action: 'Review opportunity',
+        deadline: o.expiryDate,
+      })),
+    ...registrations
+      .filter(r => r.status === 'Expiring')
+      .map(r => ({
+        key: r.id,
+        type: 'Deal registration renewal',
+        headline: r.name,
+        to: OPP_ROUTES.details(r.opportunityId),
+        action: 'Extend registration',
+        deadline: r.expirationDate,
+      })),
   ].sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))
   const windows = attention.map(a => deadlineWindow(daysUntil(a.deadline)))
   return {
@@ -119,11 +131,11 @@ export function opportunityDeadlines(distributed: Opportunity[], registrations: 
 }
 
 export function relativeDay(days: number): string {
-  if (days < -1) return `${-days} days overdue`
+  if (days < -1) return `${formatNumber(-days)} days overdue`
   if (days === -1) return '1 day overdue'
   if (days === 0) return 'Today'
   if (days === 1) return 'Tomorrow'
-  return `In ${days} days`
+  return `In ${formatNumber(days)} days`
 }
 
 /* -------------------------------- Breakdown ------------------------------- */
@@ -146,7 +158,14 @@ export const sumRevenue = (rows: Opportunity[]) => rows.reduce((s, o) => s + o.e
 export function statusBreakdown(rows: Opportunity[]): StatusSlice[] {
   const map = new Map<string, StatusSlice>()
   for (const o of rows) {
-    const s = map.get(o.status) ?? { name: o.status, open: !isClosed(o), revenue: 0, count: 0, color: STATUS_CHART_COLOR[o.status] ?? NEUTRAL_SERIES, hatched: STATUS_HATCHED.has(o.status) }
+    const s = map.get(o.status) ?? {
+      name: o.status,
+      open: !isClosed(o),
+      revenue: 0,
+      count: 0,
+      color: STATUS_CHART_COLOR[o.status] ?? NEUTRAL_SERIES,
+      hatched: STATUS_HATCHED.has(o.status),
+    }
     s.revenue += o.estRevenue
     s.count += 1
     map.set(o.status, s)
@@ -158,7 +177,13 @@ export function statusBreakdown(rows: Opportunity[]): StatusSlice[] {
 export function registrationBreakdown(regs: DealRegistration[]): Slice[] {
   const map = new Map<string, Slice>()
   for (const r of regs) {
-    const s = map.get(r.status) ?? { name: r.status, revenue: 0, count: 0, color: REG_STATUS_COLOR[r.status] ?? NEUTRAL_SERIES, hatched: REG_HATCHED.has(r.status) }
+    const s = map.get(r.status) ?? {
+      name: r.status,
+      revenue: 0,
+      count: 0,
+      color: REG_STATUS_COLOR[r.status] ?? NEUTRAL_SERIES,
+      hatched: REG_HATCHED.has(r.status),
+    }
     s.count += 1
     map.set(r.status, s)
   }
