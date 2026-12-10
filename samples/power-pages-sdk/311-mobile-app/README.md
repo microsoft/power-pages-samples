@@ -227,6 +227,30 @@ When the SDK is published on npm, install it from npm instead.
 
 ---
 
+## Pinned package versions
+
+`app/package.json` uses `overrides` to pin patched versions of packages that the React Native tools
+use:
+
+- `fast-xml-parser` 5.12.1, used by the React Native CLI, for
+  [GHSA-7cfw-w2rf-f3jc](https://github.com/advisories/GHSA-7cfw-w2rf-f3jc) and
+  [GHSA-474x-hrwr-fgx4](https://github.com/advisories/GHSA-474x-hrwr-fgx4).
+- `glob` 14.0.7, used by React Native's code generator and `rimraf`, for
+  [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g).
+- `minimatch` 11.0.10, used by TypeScript ESLint, for
+  [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
+  [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
+
+Remove each one when the packages that use it require a patched version themselves.
+
+`app/Gemfile` asks for Active Support 7.2.3.1 or later, for
+[GHSA-2j26-frm8-cmj9](https://github.com/advisories/GHSA-2j26-frm8-cmj9),
+[GHSA-89vf-4333-qx8v](https://github.com/advisories/GHSA-89vf-4333-qx8v) and
+[GHSA-cg4j-q9v8-6v38](https://github.com/advisories/GHSA-cg4j-q9v8-6v38). If you install CocoaPods
+with that file (`bundle install`), you need Ruby 3.1 or later.
+
+---
+
 ## Good to know
 
 - **The SDK's "who am I" and "sign up" calls aren't supported yet.** The app works around this: it
