@@ -37,7 +37,7 @@ It adds the sign-in and privacy settings the app needs, and leaves out the knowl
   in Microsoft Entra, so this account must also be allowed to manage app registrations and approve
   permissions for the organization (for example, a Global Administrator or Cloud Application
   Administrator).
-- Node.js 20 or later.
+- Node.js 20.19 or later.
 - To run the app: Android Studio (emulator or phone). For iOS: a Mac with Xcode and
   [CocoaPods](https://guides.cocoapods.org/using/getting-started.html).
 - The Power Pages SDK 0.1.3 preview package, unzipped. The sample doesn't include the SDK: step 5
@@ -230,9 +230,13 @@ When the SDK is published on npm, install it from npm instead.
 
 ## Pinned package versions
 
-`app/package.json` uses `overrides` to pin patched versions of packages that the React Native tools
-use:
+`app/package.json` uses `overrides` to pin patched versions of packages that the sample's
+dependencies use:
 
+- `css-what` 8.1.0, used by the CSS support in `react-native-svg` (through `css-select`), for
+  [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff),
+  [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942) and
+  [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4).
 - `fast-xml-parser` 5.12.1, used by the React Native CLI, for
   [GHSA-7cfw-w2rf-f3jc](https://github.com/advisories/GHSA-7cfw-w2rf-f3jc) and
   [GHSA-474x-hrwr-fgx4](https://github.com/advisories/GHSA-474x-hrwr-fgx4).
