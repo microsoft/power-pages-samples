@@ -38,7 +38,8 @@ It adds the sign-in and privacy settings the app needs, and leaves out the knowl
   permissions for the organization (for example, a Global Administrator or Cloud Application
   Administrator).
 - Node.js 20 or later.
-- To run the app: Android Studio (emulator or phone). For iOS: a Mac with Xcode.
+- To run the app: Android Studio (emulator or phone). For iOS: a Mac with Xcode and
+  [CocoaPods](https://guides.cocoapods.org/using/getting-started.html).
 - The Power Pages SDK 0.1.3 preview package, unzipped. The sample doesn't include the SDK: step 5
   installs it from there (see "The SDK" below).
 
@@ -242,12 +243,6 @@ use:
   [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
 
 Remove each one when the packages that use it require a patched version themselves.
-
-`app/Gemfile` asks for Active Support 7.2.3.1 or later, for
-[GHSA-2j26-frm8-cmj9](https://github.com/advisories/GHSA-2j26-frm8-cmj9),
-[GHSA-89vf-4333-qx8v](https://github.com/advisories/GHSA-89vf-4333-qx8v) and
-[GHSA-cg4j-q9v8-6v38](https://github.com/advisories/GHSA-cg4j-q9v8-6v38). If you install CocoaPods
-with that file (`bundle install`), you need Ruby 3.1 or later.
 
 ---
 
