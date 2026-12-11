@@ -349,6 +349,13 @@ export type NewRequest = {
 };
 
 /**
+ * Reports with a photo get two minutes instead of the SDK's default 30 seconds: photos can be
+ * slow to send on a weak connection, and on Android, React Native 0.88 copies uploads one byte
+ * at a time to report progress (ProgressRequestBody.kt), which is very slow on emulators.
+ */
+const PHOTO_SEND_TIMEOUT_MS = 120_000;
+
+/**
  * Sends a report, photo included, in one call, so it is saved whole or not at all. The site sets
  * the reference number and the starting status. Sending the same draft again is safe: the site
  * refuses a second report with the same id.
@@ -357,16 +364,20 @@ export async function submitRequest(input: NewRequest, draftId: string) {
   const me = await myContactId();
   try {
     await call(c =>
-      c.webApi.createRecord('spa311_servicerequests', {
-        spa311_servicerequestid: draftId,
-        spa311_description: input.description,
-        spa311_address: input.address,
-        spa311_urgency: input.urgency,
-        ...(input.photo && {spa311_photo: input.photo.base64}),
-        'spa311_CategoryId@odata.bind': `/spa311_categories(${input.categoryId})`,
-        'spa311_ServiceTypeId@odata.bind': `/spa311_servicetypes(${input.serviceTypeId})`,
-        'spa311_ContactId@odata.bind': `/contacts(${me})`,
-      }),
+      c.webApi.createRecord(
+        'spa311_servicerequests',
+        {
+          spa311_servicerequestid: draftId,
+          spa311_description: input.description,
+          spa311_address: input.address,
+          spa311_urgency: input.urgency,
+          ...(input.photo && {spa311_photo: input.photo.base64}),
+          'spa311_CategoryId@odata.bind': `/spa311_categories(${input.categoryId})`,
+          'spa311_ServiceTypeId@odata.bind': `/spa311_servicetypes(${input.serviceTypeId})`,
+          'spa311_ContactId@odata.bind': `/contacts(${me})`,
+        },
+        input.photo && {timeoutMs: PHOTO_SEND_TIMEOUT_MS},
+      ),
     );
   } catch (e) {
     // The report may have been saved even though the answer never arrived, and a second try
