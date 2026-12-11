@@ -346,10 +346,12 @@ test("published schema encodes mutually exclusive Create Website API and reposit
 test("requires SPA project files and website export metadata", () => {
   const root = createTemplateRoot();
   const websiteCodePath = path.join(root, "spa/test-template/variants/react/website-code");
+  fs.rmSync(path.join(websiteCodePath, ".npmrc"));
   fs.rmSync(path.join(websiteCodePath, "package.json"));
   fs.rmSync(path.join(websiteCodePath, ".powerpages-site/website.yml"));
 
   const result = validateTemplates({ root });
+  assert(result.errors.some((error) => error.includes("SPA website-code must contain .npmrc")));
   assert(result.errors.some((error) => error.includes("SPA website-code must contain package.json")));
   assert(result.errors.some((error) =>
     error.includes("website-code must contain .powerpages-site/website.yml")
@@ -1491,6 +1493,7 @@ function createTemplateRoot(options = {}) {
     fs.mkdirSync(fixtureSitePath, { recursive: true });
     fs.writeFileSync(path.join(fixtureSitePath, "website.yml"), "adx_name: Test Website\n");
     if (kind === "spa") {
+      fs.writeFileSync(path.join(websiteCodePath, ".npmrc"), "omit-lockfile-registry-resolved=true\n");
       fs.writeFileSync(path.join(websiteCodePath, "package.json"), "{}");
       fs.writeFileSync(path.join(websiteCodePath, "powerpages.config.json"), "{}");
     }

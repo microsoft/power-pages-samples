@@ -1147,7 +1147,7 @@ function validateWebsiteCodePath(kind, label, root, expectedDirectory, solutionM
   }
 
   if (kind === "spa") {
-    for (const requiredFile of ["package.json", "powerpages.config.json"]) {
+    for (const requiredFile of [".npmrc", "package.json", "powerpages.config.json"]) {
       if (!fileExists(path.join(websiteCodePath, requiredFile))) {
         result.errors.push(`Template "${label}" SPA website-code must contain ${requiredFile}.`);
       }

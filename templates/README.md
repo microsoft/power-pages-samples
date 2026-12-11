@@ -35,6 +35,8 @@ The folder name must exactly match the solution unique name in `Other/Solution.x
 When a family has multiple solutions, import them in case-insensitive lexical unique-name order.
 Sibling solutions must be independently importable and must not depend on each other.
 Framework variants contain only their `website-code/` directory.
+SPA `website-code/` directories must include `.npmrc`, `package.json`, and `powerpages.config.json`,
+as well as the `.powerpages-site/website.yml` website export metadata.
 
 Platform-provisioned non-SPA templates declare:
 
