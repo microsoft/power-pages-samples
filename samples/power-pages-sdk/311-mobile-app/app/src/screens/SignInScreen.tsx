@@ -61,11 +61,7 @@ export function SignInScreen({
 
   return (
     <View style={s.wrap}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle="light-content" />
       <Skyline width={width} />
       <View
         style={[

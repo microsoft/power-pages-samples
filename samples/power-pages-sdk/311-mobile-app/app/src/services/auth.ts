@@ -8,6 +8,11 @@ import {
 import * as Keychain from 'react-native-keychain';
 import {config} from '../config';
 
+declare global {
+  // Hermes, React Native's JavaScript engine, has atob, but React Native's types don't declare it.
+  function atob(data: string): string;
+}
+
 const KEYCHAIN_SERVICE = 'com.powerpages.service311.session';
 
 const authConfig: AuthConfiguration = {

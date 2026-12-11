@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, BackHandler, StatusBar, View} from 'react-native';
+import {ActivityIndicator, BackHandler, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {DoneScreen} from './src/screens/DoneScreen';
 import {NewRequestScreen} from './src/screens/NewRequestScreen';
@@ -120,7 +120,6 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar translucent backgroundColor="transparent" />
       <View style={{flex: 1, backgroundColor: colors.bg}}>{body}</View>
     </SafeAreaProvider>
   );

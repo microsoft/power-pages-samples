@@ -37,7 +37,7 @@ It adds the sign-in and privacy settings the app needs, and leaves out the knowl
   in Microsoft Entra, so this account must also be allowed to manage app registrations and approve
   permissions for the organization (for example, a Global Administrator or Cloud Application
   Administrator).
-- Node.js 20.19 or later.
+- Node.js 22 (22.13 or later), 24 (24.3 or later), or 26 or later.
 - To run the app: Android Studio (emulator or phone). For iOS: a Mac with Xcode and
   [CocoaPods](https://guides.cocoapods.org/using/getting-started.html).
 - The Power Pages SDK 0.1.3 preview package, unzipped. The sample doesn't include the SDK: step 5
@@ -47,12 +47,16 @@ It adds the sign-in and privacy settings the app needs, and leaves out the knowl
 
 ## Set it up (about 20 minutes)
 
-**Get the sample.** Copy this repository to your computer and open this folder:
+**Get the sample.** Copy this repository to a folder with a short path, such as `C:\pps`, and open
+this folder:
 
 ```powershell
-git clone https://github.com/microsoft/power-pages-samples.git
-cd power-pages-samples/samples/power-pages-sdk/311-mobile-app
+git clone https://github.com/microsoft/power-pages-samples.git C:\pps
+cd C:\pps\samples\power-pages-sdk\311-mobile-app
 ```
+
+The short path matters on Windows: if it's too long, the Android build in step 5 stops with
+`Filename longer than 260 characters`. On a Mac, you can use any folder instead of `C:\pps`.
 
 Run the steps below from this folder.
 
@@ -128,6 +132,10 @@ npm run android        # or, on a Mac: cd ios; pod install; cd ..; npm run ios
 
 The `npm install` line installs the SDK and everything else the app needs. You only need it the
 first time.
+
+If the Android build stops with `Filename longer than 260 characters`, the folder path is too long
+for Windows. Close the window the build opened, move the repository to a short folder such as
+`C:\pps`, and run this step again from there.
 
 Sign in with one of the accounts from step 4, report a problem, add a photo, and open it to see
 its progress.
@@ -240,11 +248,10 @@ dependencies use:
 - `fast-xml-parser` 5.12.1, used by the React Native CLI, for
   [GHSA-7cfw-w2rf-f3jc](https://github.com/advisories/GHSA-7cfw-w2rf-f3jc) and
   [GHSA-474x-hrwr-fgx4](https://github.com/advisories/GHSA-474x-hrwr-fgx4).
-- `glob` 14.0.7, used by React Native's code generator and `rimraf`, for
+- `glob` 14.0.7, used by ESLint (through `rimraf`), for
   [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g).
 - `minimatch` 11.0.10, used by TypeScript ESLint, for
-  [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
-  [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
+  [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4).
 
 Remove each one when the packages that use it require a patched version themselves.
 
