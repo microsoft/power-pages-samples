@@ -2,11 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeE
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { errorMessage, useSupport } from '../SupportContext'
 import { SupportApiError, supportApi, type CaseActivity } from '../services/supportApi'
-import { formatDate, formatNumber, statusLabels, type SupportCase } from '../data'
+import { caseTypeLabels, formatDate, formatNumber, statusLabels, type SupportCase } from '../data'
 import Field, { useUiDirection } from '../components/Field'
 import { usePageTitle } from '../usePageTitle'
 
 const tabs = ['Timeline', 'Documents', 'Original request'] as const
+function CaseContextDetails({ record }: { record: SupportCase }) {
+  return <>{record.caseType !== undefined && <div><dt>Case type</dt><dd>{caseTypeLabels[record.caseType] ?? 'Other'}</dd></div>}
+    {record.productSerialNumber && <div><dt>Product serial number</dt><dd><bdi>{record.productSerialNumber}</bdi></dd></div>}</>
+}
 export default function CaseDetail() {
   const { isDemo } = useSupport()
   return isDemo ? <DemoCaseDetail /> : <ConnectedCaseDetail />
@@ -155,7 +159,7 @@ function ConnectedCaseDetail() {
     requestAnimationFrame(() => document.getElementById('case-reply')?.focus())
   }
   return <div ref={trackCaseContent}>
-    <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/cases">My cases</Link><span aria-hidden="true">/</span><bdi>{number}</bdi></nav>
+    <nav className="breadcrumb" aria-label="Breadcrumb"><Link to={{ pathname: '/cases', search: location.search }} state={location.state}>My cases</Link><span aria-hidden="true">/</span><bdi>{number}</bdi></nav>
     <header className="panel case-hero">
       <div className="case-hero-top"><span className="eyebrow"><bdi>{number}</bdi></span><span className={`badge ${record.status}`}>{statusText}</span></div>
       <h1><bdi>{record.title}</bdi></h1>
@@ -163,8 +167,8 @@ function ConnectedCaseDetail() {
       <ol className="progress-steps" aria-label="Case progress" style={{ '--steps': steps.length } as CSSProperties}>{steps.map(step => <li key={step.label} className={step.state} aria-current={step.state === 'current' ? 'step' : undefined}><strong>{step.label}</strong>{step.detail}</li>)}</ol>
     </header>
     <section className={`case-action ${editable ? record.status : 'closed'}`} aria-label={editable ? 'Your next step' : 'Case outcome'}>
-      <div><span className="eyebrow">{editable ? 'Your next step' : 'Outcome'}</span><strong>{record.nextStep}</strong>
-        <p>{record.status === 'action' ? 'Add a reply or upload a document so support can continue.' : editable ? 'Support will post updates in the timeline. Add a reply if anything changes.' : 'Replies and uploads are closed. If the problem comes back, report a new issue.'}</p></div>
+      <div><span className="eyebrow">{record.status === 'action' ? 'Your turn' : editable ? 'With support' : 'Outcome'}</span><strong>{record.nextStep}</strong>
+        <p>{record.status === 'action' ? 'Review the conversation to see what support asked for, then reply or add a document as appropriate.' : editable ? 'Check the timeline for updates. Add a reply if you have more to share.' : 'Replies and uploads are closed. If the problem comes back, report a new issue.'}</p></div>
       {editable ? <button type="button" className={`button${record.status === 'action' ? '' : ' secondary'}`} onClick={goToReply}>{record.status === 'action' ? 'Respond' : 'Add a reply'}</button>
         : <button type="button" className="button secondary" onClick={() => setIssueOpen(true)}>Report a new issue</button>}
     </section>
@@ -194,7 +198,7 @@ function ConnectedCaseDetail() {
         {tab === 2 && <div className="stack"><div className="tab-intro"><span className="eyebrow">Submitted {formatDate(record.opened)}</span><h2>Original request</h2></div>{editable || dirty ? <form className="stack" onSubmit={save} aria-describedby={detailsChanged ? 'case-edit-conflict' : undefined}><Field id="case-title" label="Case title" value={title} onChange={setTitle} required maxLength={200} /><Field id="case-description" label="Case description" value={description} onChange={setDescription} multiline required maxLength={2000} hint="Up to 2,000 characters." /><div className="actions"><button className="button secondary" disabled={busy || !editable} type="submit" aria-describedby={detailsChanged ? 'case-edit-conflict' : undefined}>{busy ? 'Saving...' : 'Save case details'}</button></div>{!editable && <p>This case is closed. Your draft is kept for you to copy, but cannot be saved.</p>}</form> : <p className="case-original" dir="auto">{record.original}</p>}<p className="muted">Case state and assignment are managed by support.</p></div>}
       </div>
     </section><aside className="case-rail">
-      <section className="panel" aria-labelledby="case-details-heading"><h2 id="case-details-heading" className="eyebrow">Case details</h2><dl className="detail-list"><div><dt>Status</dt><dd>{statusText}</dd></div><div><dt>Opened</dt><dd>{formatDate(record.opened)}</dd></div><div><dt>Last updated</dt><dd>{formatDate(record.updated)}</dd></div><div><dt>Access</dt><dd>Your personal case</dd></div></dl></section>
+      <section className="panel" aria-labelledby="case-details-heading"><h2 id="case-details-heading" className="eyebrow">Case details</h2><dl className="detail-list"><div><dt>Status</dt><dd>{statusText}</dd></div><CaseContextDetails record={record} /><div><dt>Opened</dt><dd>{formatDate(record.opened)}</dd></div><div><dt>Last updated</dt><dd>{formatDate(record.updated)}</dd></div><div><dt>Access</dt><dd>Your personal case</dd></div></dl></section>
       <section className="panel" aria-labelledby="case-help-heading"><span className="eyebrow">Need help?</span><h2 id="case-help-heading" className="rail-title">Ask in this case context</h2><p className="muted">Ask Northwind about this case, or reach the support team without repeating the history.</p><button type="button" className="button secondary ask-case" onClick={() => openAssistant(`Help me with ${number}: ${record.title}`)}>Ask Northwind</button><Link className="text-link ask-case" to={`/account?context=${encodeURIComponent(`${number}: ${record.title}`)}#contact-support`}>Talk to a person</Link></section>
     </aside></div>
   </div>
@@ -223,6 +227,7 @@ function caseSteps(record: SupportCase): { label: string; detail: string; state:
 
 function DemoCaseDetail() {
   const { id } = useParams()
+  const location = useLocation()
   const { cases, documents, setDocuments, openAssistant } = useSupport()
   const record = cases.find(item => item.id === id)
   usePageTitle(record?.title ?? 'Case not found')
@@ -258,13 +263,13 @@ function DemoCaseDetail() {
   const entries = record.timeline.filter(item => filter === 'all' || item.kind === filter)
   const progress = record.status === 'resolved' ? 4 : record.status === 'draft' ? 0 : 2
   return <div key={record.id}>
-    <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/cases">My cases</Link><span aria-hidden="true">/</span><bdi className="case-id">{record.id}</bdi></nav>
+    <nav className="breadcrumb" aria-label="Breadcrumb"><Link to={{ pathname: '/cases', search: location.search }} state={location.state}>My cases</Link><span aria-hidden="true">/</span><bdi className="case-id">{record.id}</bdi></nav>
     <header className="panel case-hero"><div className="case-hero-top"><span className="eyebrow"><bdi>{record.id}</bdi></span><span className={`badge ${record.status}`}>{statusLabels[record.status]}</span></div><h1><bdi>{record.title}</bdi></h1><p className="case-summary"><bdi>{record.summary}</bdi></p>
       <ol className="progress-steps" aria-label="Case progress">{['Reported', 'Reviewed', 'In progress', 'Complete'].map((label, index) => <li key={label} className={index < progress ? 'done' : index === progress ? 'current' : ''} aria-current={index === progress ? 'step' : undefined}><strong>{label}</strong>{record.status === 'draft' ? 'Not submitted' : index < progress ? 'Completed' : index === progress ? (record.status === 'action' ? 'Waiting on you' : 'Current') : 'Pending'}</li>)}</ol>
     </header>
-    <section className="case-action" aria-label="Your next step"><div><span className="eyebrow">Your next step</span><strong>{record.nextStep}</strong></div>
+    <section id="case-action" tabIndex={-1} className="case-action" aria-label="Your next step"><div><span className="eyebrow">{record.status === 'action' ? 'Your turn' : record.status === 'progress' ? 'With support' : record.status === 'draft' ? 'Local draft' : 'Outcome'}</span><strong>{record.nextStep}</strong></div>
       {record.status === 'action' ? <button className="button" onClick={() => { setTab(1); setIdentityTab(true); tabRefs.current[1]?.focus() }}>Review document options</button>
-        : <button className="button" onClick={() => openAssistant(`Help me understand ${record.id}: ${record.title}`)}>Ask about this case</button>}
+        : <button className="button secondary" onClick={() => { setTab(record.status === 'draft' ? 2 : 0); tabRefs.current[record.status === 'draft' ? 2 : 0]?.focus() }}>{record.status === 'draft' ? 'View draft details' : 'View timeline'}</button>}
     </section>
     <div className="case-layout">
       <section className="panel">
@@ -283,7 +288,7 @@ function DemoCaseDetail() {
           {tab === 2 && <><h2>Original request</h2><p className="muted">Opened {formatDate(record.opened)}</p><p dir="auto">{record.original}</p></>}
         </div>
       </section>
-      <aside className="case-rail"><section className="panel" aria-labelledby="case-details-heading"><h2 id="case-details-heading" className="eyebrow">Case details</h2><dl className="detail-list"><div><dt>Owner</dt><dd><bdi>{record.owner}</bdi></dd></div><div><dt>Opened</dt><dd>{formatDate(record.opened)}</dd></div><div><dt>Last update</dt><dd>{formatDate(record.updated)}</dd></div><div><dt>Target resolution</dt><dd>{record.target ? formatDate(record.target) : record.status === 'resolved' ? 'Completed' : 'Not assigned'}</dd></div></dl></section>
+      <aside className="case-rail"><section className="panel" aria-labelledby="case-details-heading"><h2 id="case-details-heading" className="eyebrow">Case details</h2><dl className="detail-list"><div><dt>Owner</dt><dd><bdi>{record.owner}</bdi></dd></div><CaseContextDetails record={record} /><div><dt>Opened</dt><dd>{formatDate(record.opened)}</dd></div><div><dt>Last update</dt><dd>{formatDate(record.updated)}</dd></div><div><dt>Target resolution</dt><dd>{record.target ? formatDate(record.target) : record.status === 'resolved' ? 'Completed' : 'Not assigned'}</dd></div></dl></section>
         <section className="panel" aria-labelledby="case-help-heading"><span className="eyebrow">Need help?</span><h2 id="case-help-heading" className="rail-title">Ask in this case context</h2><p className="muted">Get a summary, clarify the next step, or prepare a handoff without repeating the history.</p><button type="button" className="button secondary ask-case" onClick={() => openAssistant(`Explain ${record.id}: ${record.title}`)}>Ask Northwind</button><Link className="text-link ask-case" to={`/account?context=${encodeURIComponent(`${record.id}: ${record.title}`)}#contact-support`}>Talk to a person</Link></section></aside>
     </div>
   </div>

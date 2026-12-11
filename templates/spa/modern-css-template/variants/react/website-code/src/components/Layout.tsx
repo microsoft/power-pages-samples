@@ -7,6 +7,7 @@ import Dialog from './Dialog'
 import Assistant from './Assistant'
 import IssueDialog from './IssueDialog'
 import { DemoSignInDialog, SignInLink, SignOutLink } from './SignIn'
+import { useSiteTour } from './SiteTour'
 
 const links: { path: string; label: string; icon: IconName; personal?: boolean }[] = [
   { path: '/', label: 'Ask Northwind', icon: 'spark' },
@@ -38,6 +39,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     : '')
   const announced = useRef({ sequence: caseAnnouncement.sequence, status: notificationStatus, open: notificationsOpen })
   const location = useLocation()
+  const tour = useSiteTour()
   function focusBell() {
     headerBell.current?.focus()
   }
@@ -78,6 +80,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, [caseAnnouncement, notificationStatus, notificationsOpen, isDemo])
   useEffect(() => {
     setMenuOpen(false); setNotificationsOpen(false)
+    if (tour.active || tour.restoring.current) return
     const frame = requestAnimationFrame(() => {
       const target = location.hash ? document.getElementById(location.hash.slice(1)) : document.getElementById('main-content')
       target?.focus({ preventScroll: true })
@@ -89,7 +92,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => { if (!signedIn) setNotificationsOpen(false) }, [signedIn])
   const navigation = <nav className="primary-nav" aria-label="Primary navigation">{links.filter(link => signedIn || !link.personal).map(link =>
     <NavLink key={link.path} to={link.path} end={link.path === '/'} className="nav-link" onClick={() => setMenuOpen(false)}><span className="nav-icon"><Icon name={link.icon} /></span>{link.label}</NavLink>)}</nav>
-  const bell = <button ref={headerBell} type="button" className="icon-button bell-button" aria-label={`Notifications, ${formatNumber(unread)} unread`} aria-haspopup="dialog" aria-controls="notification-dialog" onClick={() => setNotificationsOpen(true)}>
+  const bell = <button ref={headerBell} data-tour="notifications" type="button" className="icon-button bell-button" aria-label={`Notifications, ${formatNumber(unread)} unread`} aria-haspopup="dialog" aria-controls="notification-dialog" onClick={() => setNotificationsOpen(true)}>
     <Icon name="bell" />
     {unread > 0 && <span className="count">{formatNumber(unread)}</span>}
   </button>
@@ -114,6 +117,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <header className="workspace-bar">
           <button type="button" className="icon-button mobile-menu" aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="navigation-dialog" onClick={() => setMenuOpen(true)}><Icon name="menu" /></button>
           <Link className="mobile-logo" to="/" aria-label="Northwind - Ask Northwind"><span className="logo-mark">N</span><strong>Northwind</strong></Link>
+          {(signedIn || signedOut) && <Link className="button secondary small tour-header-link" aria-label="Open tour" to={tour.tourLink} state={location.state} onClick={tour.rememberOpener}>Tour</Link>}
           {signedIn && <div className="workspace-account-controls">
             <Link className="workspace-user" to="/account">
               <span className="avatar"><Icon name="person" /></span>
@@ -126,6 +130,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {!isDemo && <div id="case-updates-live" className="sr-only" aria-live={notificationsOpen ? 'off' : 'polite'} aria-atomic="true">{!notificationsOpen && !announcement.dialog && announcement.text && <span key={announcement.sequence}>{announcement.text}</span>}</div>}
         {!isDemo && phase === 'ready' && realtime.error && <div className="notice"><p className="error" role="alert">Case updates could not be refreshed. {realtime.error}</p><button data-case-updates-retry className="button secondary small" onClick={event => { releaseActionFocus(event.currentTarget); realtime.retry() }}>Retry case updates</button></div>}
         <main id="main-content" tabIndex={-1}>
+          {tour.invitation && <aside className="tour-invitation" aria-label="Site tour invitation"><div><strong>New here? Take a short tour.</strong><p>Find answers, report a problem or follow up a case.</p></div><div className="actions"><button type="button" className="button small" data-tour-invitation onClick={tour.start}>Take the tour</button><button type="button" className="button secondary small" onClick={tour.dismiss}>Not now</button></div></aside>}
           <div className="page" key={location.pathname}>{signedIn || publicRoute ? children : <section className="panel stack" aria-busy={phase === 'loading' || loadingPublic}>
             <h1>{phase === 'loading' ? 'Loading your support workspace' : loadingPublic ? 'Loading support articles' : signedOut ? 'Sign in to customer support' : 'Support data is unavailable'}</h1>
             {phase === 'loading' ? <p role="status">Retrieving your profile, personal cases and published knowledge.</p> : loadingPublic ? <p role="status">Retrieving published knowledge.</p> : isDemo
@@ -142,7 +147,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               ? <Link key={item.title} className="quick-path" to="/#support-library"><Icon name="book" /><span><strong>Browse articles</strong><small>Find support guidance</small></span></Link>
               : <SignInLink key={item.title} to={item.to} className="quick-path"><Icon name={item.icon} /><span><strong>{item.title}</strong><small>{item.detail}</small></span></SignInLink>)}
           </div></section>}
-          <footer className="site-footer"><span>Northwind Field Services · Customer Support</span><span>{isDemo ? 'Demonstration content. Not connected to a live service.' : 'Signed-in customers can access their own cases. Bookmarks and notification preferences stay in this browser tab. No automated email or callback booking.'}</span></footer>
+          <footer className="site-footer">{(signedIn || signedOut) && <Link className="button secondary small tour-replay" to={tour.tourLink} state={location.state} onClick={tour.rememberOpener}>Site tour</Link>}<span>Northwind Field Services · Customer Support</span><span>{isDemo ? 'Demonstration content. Not connected to a live service.' : 'Signed-in customers can access their own cases. Bookmarks and notification preferences stay in this browser tab. No automated email or callback booking.'}</span></footer>
         </main>
       </div>
     </div>
@@ -161,6 +166,6 @@ export default function Layout({ children }: { children: ReactNode }) {
       </article>)}
     </Dialog>
     {signedIn && <Assistant />}
-    <IssueDialog /><DemoSignInDialog />
+    <IssueDialog /><DemoSignInDialog />{tour.overlay}
   </>
 }

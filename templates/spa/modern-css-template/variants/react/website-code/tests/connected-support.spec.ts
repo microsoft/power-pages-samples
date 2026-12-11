@@ -23,16 +23,18 @@ const now = '2026-10-15T10:00:00Z'
 const profile = { id: contactId, firstName: 'Ada', lastName: 'Customer', email: 'ada@example.test', phone: '555-0100', address: '', account: null }
 const firstCase = { id: caseId, number: 'CAS-1001', title: 'Customer gateway request', description: 'Readings stopped arriving.', state: 0, status: 1, created: now, updated: now }
 const secondCase = { ...firstCase, id: secondId, number: 'CAS-1002', title: 'Completed service request', state: 1, status: 5 }
-const dataverseCase = (item: typeof firstCase, customer = contactId) => ({
+type MockCase = typeof firstCase & { caseType?: number; productSerialNumber?: string }
+const dataverseCase = (item: MockCase, customer = contactId) => ({
   incidentid: item.id, ticketnumber: item.number, title: item.title, description: item.description,
   statecode: item.state, statuscode: item.status, createdon: item.created, modifiedon: item.updated, _customerid_value: customer,
+  casetypecode: item.caseType ?? null, productserialnumber: item.productSerialNumber ?? null,
 })
 const article = { id: articleId, number: 'KA-1001', title: 'Published gateway guidance', description: 'Customer-safe steps.', content: '<p>Review the recorded readings.</p><script>window.articleScriptRan=true</script><img src="https://untrusted.invalid/tracker.png" onerror="window.articleScriptRan=true"><p>Contact support if needed.</p>' }
 type Call = { path: string; method: string; body: Record<string, unknown>; query?: string }
 type MockOptions = {
   failedWrite?: boolean; failedLoad?: boolean; repeatedCursor?: boolean; malformedProfile?: boolean
   empty?: boolean; catalogNextLink?: string; pagedKnowledge?: boolean; missingToken?: boolean; profileStatus?: number; offline?: boolean
-  caseNextLink?: string | number; caseCustomer?: string; malformedCase?: boolean; firstStatus?: number
+  caseNextLink?: string | number; caseCustomer?: string; malformedCase?: boolean; firstStatus?: number; secondOpen?: boolean; onlyClosed?: boolean
   createHeader?: string | null; createHeaderName?: string; createFailure?: number | 'offline'
   confirmation?: 'forbidden' | 'foreign' | 'wrong-id' | 'malformed'
   publishedResponse?: string
@@ -145,7 +147,9 @@ test('connected assistant queues search questions until ready and preserves its 
 async function mockSupport(page: Page, options: MockOptions = {}) {
   const calls: Call[] = []
   await page.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort('blockedbyclient'))
-  let identity = { ...profile }, cases = [{ ...firstCase, status: options.firstStatus ?? firstCase.status }, { ...secondCase }]
+  let identity = { ...profile }
+  let cases: MockCase[] = [{ ...firstCase, status: options.firstStatus ?? firstCase.status }, { ...secondCase, ...(options.secondOpen ? { state: 0, status: 3 } : {}) }]
+  if (options.onlyClosed) cases = cases.map(item => ({ ...item, state: 1, status: 5 }))
   const comments: { id: string; subject?: string; body: string; created: string; author: string }[] = options.publishedResponse
     ? [{ id: fileId, body: options.publishedResponse, created: now, author: 'Support' }] : []
   const documents: { id: string; name: string; size: number; type: string }[] = options.historicalDocument
@@ -209,7 +213,9 @@ async function mockSupport(page: Page, options: MockOptions = {}) {
       if (method === 'POST') {
         if (options.createFailure === 'offline') return route.abort('internetdisconnected')
         if (options.createFailure) return route.fulfill({ status: options.createFailure, json: { error: { message: 'Creation failed.' } } })
-        const created = { ...firstCase, id: fileId, number: 'CAS-1003', title: String(body.title), description: String(body.description) }
+        const created = { ...firstCase, id: fileId, number: 'CAS-1003', title: String(body.title), description: String(body.description),
+          caseType: typeof body.casetypecode === 'number' ? body.casetypecode : undefined,
+          productSerialNumber: typeof body.productserialnumber === 'string' ? body.productserialnumber : undefined }
         cases = [created, ...cases]
         return route.fulfill({ status: 204, headers: options.createHeader === null ? {} : {
           [options.createHeaderName ?? 'entityid']: options.createHeader ?? fileId,
@@ -238,9 +244,10 @@ async function mockSupport(page: Page, options: MockOptions = {}) {
     }
     if (url.pathname.endsWith('/northwind-cases')) {
       expect(method).toBe('PATCH')
-      const updated = { ...firstCase, title: String(body.title), description: String(body.description) }
+      const updated = { ...(cases.find(item => item.id === body.id) ?? firstCase), title: String(body.title), description: String(body.description) }
       cases = cases.map(item => item.id === body.id ? updated : item)
-      return success(updated)
+      return success({ id: updated.id, number: updated.number, title: updated.title, description: updated.description,
+        state: updated.state, status: updated.status, created: updated.created, updated: updated.updated })
     }
     if (url.pathname.endsWith('/northwind-knowledge') && options.knowledgeStatus) return route.fulfill({ status: options.knowledgeStatus, json: { error: 'unavailable' } })
     if (url.pathname.endsWith('/northwind-knowledge')) return success({
@@ -291,8 +298,9 @@ test('live data replaces fixtures, follows pagination, and renders safe knowledg
   await expect(page.getByText('Waiting on you', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Mona Kane')).toHaveCount(0)
   await page.locator('.panel').getByRole('link', { name: 'View all cases' }).click()
-  await expect(page.locator('.case-card')).toHaveCount(2)
+  await expect(page.locator('.case-card')).toHaveCount(1)
   await expect(page.locator('.case-card .badge').first()).toHaveText('In progress')
+  await page.locator('.case-workspace > summary').click()
   await expect(page.getByRole('button', { name: 'Local drafts', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Action needed', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Browse articles', exact: false }).first().click()
@@ -438,21 +446,43 @@ test.describe('direct knowledge links', () => {
   })
 })
 
-async function prepareCase(page: Page, description = 'New customer question') {
+async function prepareCase(page: Page, description = 'New customer question', product = '') {
   await page.goto('/?data=dataverse')
   await expect(page.locator('.hero-actions')).toBeVisible()
   await page.locator('.hero-actions').getByRole('button', { name: 'Report an issue' }).click()
   const dialog = page.getByRole('dialog', { name: 'Report an issue', exact: true })
   await dialog.getByLabel('What do you need help with?').fill(description)
+  await dialog.getByRole('button', { name: 'Continue' }).click()
   await dialog.getByLabel('How is this affecting you?').selectOption('I have a question')
-  await dialog.getByRole('button', { name: 'Check for matches' }).click()
+  if (product) {
+    await dialog.getByText('Product or device details (optional)').click()
+    await dialog.getByLabel('Product (optional)').selectOption(product)
+  }
+  await dialog.getByRole('button', { name: 'Continue' }).click()
   return dialog
 }
 
+test('connected issue guidance uses loaded records without sending or losing the report', async ({ page }) => {
+  const calls = await mockSupport(page)
+  await page.goto('/?data=dataverse')
+  await page.locator('.hero-actions').getByRole('button', { name: 'Report an issue' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Report an issue', exact: true })
+  await dialog.getByLabel('What do you need help with?').fill('customer gateway')
+  const matches = dialog.getByRole('region', { name: 'Possible matches' })
+  await expect(matches.getByRole('link', { name: /Case: Customer gateway request/ })).toHaveAttribute('target', '_blank')
+  await expect(matches.getByRole('link', { name: /Article: Published gateway guidance/ })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByLabel('How is this affecting you?').selectOption('I have a question')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await expect(dialog.getByText('Submitting sends this report to support as a new case.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Change details' }).click()
+  await expect(dialog.getByLabel('What do you need help with?')).toHaveValue('customer gateway')
+  expect(calls.filter(call => call.method === 'POST' && call.path === '/_api/incidents')).toHaveLength(0)
+})
+
 test('case creation posts once through Web API with Web origin, binds the session customer and fetches the confirmed record', async ({ page }) => {
   const calls = await mockSupport(page)
-  const dialog = await prepareCase(page)
-  await dialog.getByLabel('Product (optional)').selectOption(productId)
+  const dialog = await prepareCase(page, 'New customer question', productId)
   await dialog.getByRole('button', { name: 'Submit case', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/cases/${fileId}$`))
   await expect(page.locator('h1')).toHaveText('New customer question')
@@ -469,7 +499,64 @@ test('case creation posts once through Web API with Web origin, binds the sessio
   expect(calls.some(call => call.path.endsWith('northwind-cases') && call.method !== 'PATCH')).toBe(false)
   const initial = new URLSearchParams(calls.find(call => call.path === '/_api/incidents' && call.method === 'GET')?.query)
   expect(initial.get('$filter')).toBe(`_customerid_value eq ${contactId}`)
-  expect(initial.get('$select')).toBe('incidentid,ticketnumber,title,description,statecode,statuscode,createdon,modifiedon,_customerid_value')
+  expect(initial.get('$select')).toBe('incidentid,ticketnumber,title,description,statecode,statuscode,createdon,modifiedon,_customerid_value,casetypecode,productserialnumber')
+})
+
+test('optional case context is sent as structured fields and retained on the confirmed case', async ({ page }) => {
+  const calls = await mockSupport(page)
+  await page.goto('/?data=dataverse')
+  await page.locator('.hero-actions').getByRole('button', { name: 'Report an issue' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Report an issue', exact: true })
+  await dialog.getByLabel('What do you need help with?').fill('Equipment stopped reporting')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByLabel('How is this affecting you?').selectOption('Service is impaired')
+  await dialog.getByLabel('Case type (optional)').selectOption('Problem')
+  await dialog.getByText('Product or device details (optional)').click()
+  await dialog.getByLabel('Product (optional)').selectOption(productId)
+  await dialog.getByLabel('Product serial number (optional)').fill('SN-DEMO-123')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await expect(dialog.locator('.issue-review')).toContainText('Problem')
+  await expect(dialog.locator('.issue-review')).toContainText('SN-DEMO-123')
+  await dialog.getByRole('button', { name: 'Change product details' }).click()
+  await expect(dialog.getByLabel('Case type (optional)')).toHaveValue('2')
+  await expect(dialog.getByLabel('Product serial number (optional)')).toHaveValue('SN-DEMO-123')
+  await dialog.getByLabel('Product serial number (optional)').fill('SN-DEMO-456')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByRole('button', { name: 'Submit case' }).click()
+  await expect(page).toHaveURL(new RegExp(`/cases/${fileId}$`))
+  const body = calls.find(call => call.method === 'POST' && call.path === '/_api/incidents')?.body
+  expect(body).toMatchObject({ casetypecode: 2, productserialnumber: 'SN-DEMO-456', 'productid@odata.bind': `/products(${productId})` })
+  expect(body?.description).toBe('Equipment stopped reporting\n\nBusiness impact: Service is impaired')
+  const details = page.locator('[aria-labelledby="case-details-heading"]')
+  await expect(details).toContainText('Problem')
+  await expect(details).toContainText('SN-DEMO-456')
+  await page.getByRole('tab', { name: 'Original request' }).click()
+  await page.getByLabel('Case title').fill('Updated equipment issue')
+  await page.getByRole('button', { name: 'Save case details' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Your case details were saved.' })).toBeVisible()
+  await expect(details).toContainText('Problem')
+  await expect(details).toContainText('SN-DEMO-456')
+})
+
+test('a serial number can be sent without selecting a product', async ({ page }) => {
+  const calls = await mockSupport(page)
+  await page.goto('/?data=dataverse')
+  await page.locator('.hero-actions').getByRole('button', { name: 'Report an issue' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Report an issue', exact: true })
+  await dialog.getByLabel('What do you need help with?').fill('Device request')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByLabel('How is this affecting you?').selectOption('I have a question')
+  await dialog.getByText('Product or device details (optional)').click()
+  const serial = dialog.getByLabel('Product serial number (optional)')
+  await expect(serial).toHaveAttribute('maxlength', '100')
+  await serial.fill('x'.repeat(100))
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByRole('button', { name: 'Submit case' }).click()
+  await expect(page).toHaveURL(new RegExp(`/cases/${fileId}$`))
+  const body = calls.find(call => call.method === 'POST' && call.path === '/_api/incidents')?.body
+  expect(body?.productserialnumber).toBe('x'.repeat(100))
+  expect(body).not.toHaveProperty('productid@odata.bind')
+  expect(body).not.toHaveProperty('casetypecode')
 })
 
 test('Web API creation accepts the exact combined limit and the OData entity header without a response body', async ({ page }) => {
@@ -487,10 +574,14 @@ test('Web API creation accepts the exact combined limit and the OData entity hea
 
 test('Web API creation rejects an over-limit draft without issuing a write', async ({ page }) => {
   const calls = await mockSupport(page)
-  const description = 'x'.repeat(1899 - '\n\nBusiness impact: I have a question'.length)
+  const description = 'x'.repeat(1898 - '\n\nBusiness impact: I have a question'.length)
   const dialog = await prepareCase(page, description)
+  await dialog.getByRole('button', { name: 'Change impact' }).click()
+  await dialog.getByLabel('How is this affecting you?').selectOption('Service is impaired')
   await expect(dialog.getByRole('button', { name: 'Submit case', exact: true })).toHaveCount(0)
-  await expect(dialog.getByText('The case description and selected impact must fit within 1,898 characters.')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  await expect(dialog.getByRole('alert')).toContainText('Go back and shorten the description')
+  await dialog.getByRole('button', { name: 'Back' }).click()
   await expect(dialog.getByLabel('What do you need help with?')).toHaveValue(description)
   expect(calls.filter(call => call.method === 'POST')).toHaveLength(0)
 })
@@ -511,6 +602,7 @@ for (const [name, options, message] of [
     const dialog = await prepareCase(page)
     await dialog.getByRole('button', { name: 'Submit case', exact: true }).click()
     await expect(dialog.getByRole('alert')).toContainText(message)
+    await dialog.getByRole('button', { name: 'Change details' }).click()
     await expect(dialog.getByLabel('What do you need help with?')).toHaveValue('New customer question')
     await expect(page).not.toHaveURL(new RegExp(`/cases/${fileId}$`))
     expect(calls.filter(call => call.method === 'POST' && call.path === '/_api/incidents')).toHaveLength(1)
@@ -825,13 +917,63 @@ test('a reply to a Waiting for Details case shows the confirmed In progress stat
   expect(calls.some(call => call.method !== 'GET' && call.path.startsWith('/_api/incidents'))).toBe(false)
 })
 
+test('case queue prioritizes real customer action and respects explicit sorting', async ({ page }) => {
+  await mockSupport(page, { firstStatus: 4, secondOpen: true, publishedResponse: 'Please share the requested details.' })
+  await page.goto('/cases?data=dataverse')
+  await expect(page.getByRole('heading', { name: '1 case needs your attention' })).toBeVisible()
+  await expect(page.locator('.case-card h2').first()).toHaveText(secondCase.title)
+  await expect(page.locator('.case-card').first()).toContainText('Your turn')
+  await expect(page.locator('.case-card').last()).toContainText('With support')
+  await page.locator('.case-workspace > summary').click()
+  await page.getByLabel('Sort by').selectOption('title')
+  await expect(page.locator('.case-card h2').first()).toHaveText(secondCase.title)
+  await page.getByLabel('Sort by').selectOption('updated')
+  await expect(page.locator('.case-card h2').first()).toHaveText(firstCase.title)
+  const caseLink = page.getByRole('link', { name: `Review and respond: ${secondCase.title}` })
+  await caseLink.scrollIntoViewIfNeeded()
+  const listScroll = await page.evaluate(() => window.scrollY)
+  await caseLink.click()
+  await expect(page.getByRole('heading', { name: 'Customer conversation' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Customer conversation' })).toBeInViewport()
+  await expect(page.getByText('Please share the requested details.')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'My cases' }).click()
+  await expect(page.getByRole('link', { name: `Review and respond: ${secondCase.title}` })).toBeFocused()
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - listScroll)).toBeLessThan(3)
+  await expect(page.locator('.case-workspace')).toHaveAttribute('open', '')
+  await expect(page.getByLabel('Sort by')).toHaveValue('updated')
+})
+
+test('case queue explains no-action, closed-only and empty states', async ({ page }) => {
+  await mockSupport(page)
+  await page.goto('/cases?data=dataverse')
+  await expect(page.getByRole('heading', { name: 'No cases need your attention' })).toBeVisible()
+  await expect(page.locator('.case-card').first()).toContainText('With support')
+})
+
+test('closed cases remain discoverable when there are no open cases', async ({ page }) => {
+  await mockSupport(page, { onlyClosed: true })
+  await page.goto('/cases?data=dataverse')
+  await expect(page.getByRole('heading', { name: 'No open cases' })).toBeVisible()
+  await page.getByRole('button', { name: 'View all cases' }).click()
+  await expect(page.locator('.case-card')).toHaveCount(2)
+})
+
+test('empty authorized case list offers a new issue', async ({ page }) => {
+  await mockSupport(page, { empty: true })
+  await page.goto('/cases?data=dataverse')
+  await expect(page.getByRole('heading', { name: 'No cases yet' })).toBeVisible()
+  await page.locator('.empty').getByRole('button', { name: 'Report a new issue' }).click()
+  await expect(page.getByRole('dialog', { name: 'Report an issue' })).toBeVisible()
+})
+
 test('incident status reasons drive the case state, next step and timeline filters', async ({ page }) => {
   await mockSupport(page, { firstStatus: 3, publishedResponse: 'Please send the gateway serial number.' })
   await page.goto('/cases?data=dataverse')
   await expect(page.locator('.case-card .badge').first()).toHaveText('Action needed')
+  await page.locator('.case-workspace > summary').click()
   await page.getByRole('button', { name: 'Action needed', exact: true }).click()
   await expect(page.locator('.case-card')).toHaveCount(1)
-  await page.getByRole('link', { name: `Open ${firstCase.title}`, exact: true }).click()
+  await page.getByRole('link', { name: `Review and respond: ${firstCase.title}`, exact: true }).click()
   await expect(page.locator('.case-hero .badge')).toHaveText('Action needed')
   await expect(page.locator('.progress-steps [aria-current="step"]')).toContainText('Waiting on you')
   await page.getByRole('button', { name: 'Respond', exact: true }).click()
@@ -843,7 +985,9 @@ test('incident status reasons drive the case state, next step and timeline filte
   await page.getByRole('button', { name: 'Communications', exact: true }).click()
   await expect(page.locator('.timeline-item.support')).toContainText('Please send the gateway serial number.')
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'My cases' }).click()
-  await page.getByRole('link', { name: `Open ${secondCase.title}`, exact: true }).click()
+  await expect(page.locator('.case-workspace')).toHaveAttribute('open', '')
+  await page.getByRole('button', { name: 'Resolved', exact: true }).click()
+  await page.getByRole('link', { name: `View resolution: ${secondCase.title}`, exact: true }).click()
   await expect(page.locator('.case-hero .badge')).toHaveText('Resolved')
   await expect(page.getByRole('region', { name: 'Case outcome' })).toContainText('Case resolved')
   await expect(page.locator('.timeline-item.system').first()).toContainText('Case resolved')
@@ -924,6 +1068,80 @@ for (const [name, options] of [
     await expect(page.getByText('Mona Kane')).toHaveCount(0)
   })
 }
+
+test('connected site tour stays on the page and offers a real action without writes', async ({ page }) => {
+  const calls = await mockSupport(page)
+  await page.goto('/?data=dataverse')
+  await page.getByRole('button', { name: 'Take the tour' }).click()
+  const tour = page.locator('dialog.site-tour')
+  await expect(tour.getByRole('heading', { name: 'Find an answer' })).toBeVisible()
+  await tour.getByRole('button', { name: 'Next' }).click()
+  await expect(tour).toContainText('before submitting a case')
+  await tour.getByRole('button', { name: 'Next' }).click()
+  await expect(tour.getByRole('heading', { name: 'Follow up a case' })).toBeVisible()
+  await tour.getByRole('button', { name: 'Next' }).click()
+  await expect(tour.getByRole('heading', { name: 'Ask Northwind Assistant' })).toBeVisible()
+  await expect(page.locator('iframe[title="Northwind support conversation"]')).toHaveCount(0)
+  await tour.getByRole('button', { name: 'Choose a next step' }).click()
+  await tour.getByRole('button', { name: 'Search for an answer' }).click()
+  await expect(page).toHaveURL('/?data=dataverse')
+  await expect(page.getByLabel('Search cases and articles')).toBeFocused()
+  expect(calls.every(call => call.method === 'GET')).toBe(true)
+})
+
+test('connected account tour preserves an unsent contact message', async ({ page }) => {
+  const calls = await mockSupport(page)
+  await page.goto('/account?data=dataverse&context=case')
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Unsent contact request')
+  await page.getByRole('link', { name: 'Site tour' }).click()
+  await expect(page.locator('dialog.site-tour')).toBeVisible()
+  await expect(message).toHaveValue('Unsent contact request')
+  await page.locator('dialog.site-tour').getByRole('button', { name: 'Exit tour' }).click()
+  await expect(page).toHaveURL('/account?data=dataverse&context=case')
+  await expect(message).toHaveValue('Unsent contact request')
+  expect(calls.every(call => call.method === 'GET')).toBe(true)
+})
+
+test('connected case tour preserves an unsent reply and case context', async ({ page }) => {
+  const calls = await mockSupport(page)
+  await page.goto(`/cases/${caseId}?data=dataverse&filter=all`)
+  const reply = page.getByLabel('Reply to support')
+  await reply.fill('An unsent reply')
+  await page.getByRole('link', { name: 'Site tour' }).click()
+  const tour = page.locator('dialog.site-tour')
+  await expect(tour.getByRole('heading', { name: 'Follow up this case' })).toBeVisible()
+  await tour.getByRole('button', { name: 'Choose a next step' }).click()
+  await tour.getByRole('button', { name: 'Return to this case view' }).click()
+  await expect(page).toHaveURL(`/cases/${caseId}?data=dataverse&filter=all`)
+  await expect(reply).toHaveValue('An unsent reply')
+  expect(calls.every(call => call.method === 'GET')).toBe(true)
+})
+
+test('signed-out direct case tour respects the sign-in gate', async ({ page }) => {
+  const calls = await mockSupport(page, { failedLoad: true })
+  await page.goto('/cases?data=dataverse&filter=all&tour=1')
+  const tour = page.locator('dialog.site-tour')
+  await expect(tour.getByRole('heading', { name: 'Sign in for personal support' })).toBeVisible()
+  await expect(page.locator('.case-card')).toHaveCount(0)
+  await tour.getByRole('button', { name: 'Exit tour' }).click()
+  await expect(page).toHaveURL('/cases?data=dataverse&filter=all')
+  expect(calls.every(call => call.method === 'GET')).toBe(true)
+})
+
+test('signed-out tour omits unavailable public knowledge', async ({ page }) => {
+  const calls = await mockSupport(page, { failedLoad: true, knowledgeStatus: 401 })
+  await page.goto('/?data=dataverse')
+  await page.getByRole('button', { name: 'Take the tour' }).click()
+  const tour = page.locator('dialog.site-tour')
+  await expect(tour.getByRole('heading', { name: 'Get personal support' })).toBeVisible()
+  await expect(tour).toContainText('Step 1 of 1')
+  await tour.getByRole('button', { name: 'Choose a next step' }).click()
+  await expect(tour.getByRole('button', { name: 'Search for an answer' })).toHaveCount(0)
+  await tour.getByRole('button', { name: 'Go to sign in' }).click()
+  await expect(page.getByRole('link', { name: 'Sign in to continue' })).toBeFocused()
+  expect(calls.every(call => call.method === 'GET')).toBe(true)
+})
 
 test('anonymous visitors search published knowledge without loading private data or AI', async ({ page }) => {
   const calls = await mockSupport(page, { failedLoad: true })

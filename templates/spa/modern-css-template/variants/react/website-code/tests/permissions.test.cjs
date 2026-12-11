@@ -95,7 +95,7 @@ test('only personal-case, catalog and protected attachment Web APIs are enabled 
   const settings = Object.fromEntries(readRecords('site-settings').map(setting => [setting.name, setting.value]))
   assert.deepEqual(Object.entries(settings).filter(([name, value]) => /^Webapi\/.+\/enabled$/.test(name) && value === 'true').map(([name]) => name).sort(),
     ['Webapi/adx_portalcomment/enabled', 'Webapi/annotation/enabled', 'Webapi/category/enabled', 'Webapi/incident/enabled', 'Webapi/product/enabled'])
-  assert.equal(settings['Webapi/incident/fields'], '_customerid_value,caseorigincode,createdon,customerid_contact,description,incidentid,modifiedon,productid,statecode,statuscode,ticketnumber,title')
+  assert.equal(settings['Webapi/incident/fields'], '_customerid_value,caseorigincode,casetypecode,createdon,customerid_contact,description,incidentid,modifiedon,productid,productserialnumber,statecode,statuscode,ticketnumber,title')
   assert.equal(settings['Webapi/product/fields'], 'productid,name,statecode')
   assert.equal(settings['Webapi/category/fields'], 'categoryid,title')
   assert.equal(settings['Webapi/adx_portalcomment/fields'], 'activityid,adx_portalcomment_Annotations,adx_portalcommentdirectioncode,description,regardingobjectid_incident_adx_portalcomment')
@@ -150,7 +150,7 @@ test('case Web API column permissions allow only create/read and never status or
   assert.deepEqual([...profile.content.matchAll(/^\s*-\s*([0-9a-f-]{36})\s*$/gm)].map(match => match[1]), [role])
   assert.deepEqual([...profile.content.matchAll(/^- (\d+)\s*$/gm)].map(match => Number(match[1])), [746610001])
   const columns = readRecords(path.join(directory, 'column-permissions'))
-  assert.deepEqual(columns.map(column => column.columnname).sort(), ['caseorigincode', 'customerid_contact', 'description', 'productid', 'title'])
+  assert.deepEqual(columns.map(column => column.columnname).sort(), ['caseorigincode', 'casetypecode', 'customerid_contact', 'description', 'productid', 'productserialnumber', 'title'])
   for (const column of columns) {
     assert.equal(column.columnpermissionprofileid, profile.id)
     assert.deepEqual([...column.content.matchAll(/^- (\d+)\s*$/gm)].map(match => Number(match[1])), [746610000, 746610001])

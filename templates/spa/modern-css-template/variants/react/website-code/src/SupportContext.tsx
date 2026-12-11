@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { articles as sampleArticles, initialCases, initialProfile, type Article, type SupportCase } from './data'
+import { articles as sampleArticles, initialCases, initialProfile, type Article, type CaseContext, type SupportCase } from './data'
 import { SupportApiError, attachmentProcessingWarning, supportApi, type CaseActivity, type CaseActivityCreated, type CaseDto, type CatalogItem, type KnowledgeDto, type ProfileDto } from './services/supportApi'
 import { useCaseRealtime, type CaseSnapshot } from './useCaseRealtime'
 
@@ -16,7 +16,7 @@ function accessLost(error: unknown) {
   return error instanceof SupportApiError && ['UNAUTHENTICATED', 'FORBIDDEN', 'INVALID_RESPONSE'].includes(error.code)
 }
 function caseVersion(item: CaseDto) {
-  return JSON.stringify([item.updated, item.number, item.title, item.description, item.state, item.status])
+  return JSON.stringify([item.updated, item.number, item.title, item.description, item.state, item.status, item.caseType, item.productSerialNumber])
 }
 function commentVersion(item: CaseActivity['comments'][number]) { return JSON.stringify([item.subject ?? '', item.body, item.created, item.author]) }
 function activityVersion(item: CaseActivity) {
@@ -40,6 +40,7 @@ function caseState(item: CaseDto): CaseState {
 function caseRecord(item: CaseDto): SupportCase {
   return {
     id: item.id, number: item.number, title: item.title, original: item.description, ...caseState(item),
+    caseType: item.caseType, productSerialNumber: item.productSerialNumber,
     summary: item.description, owner: 'Assignment is managed by support', opened: item.created, updated: item.updated, timeline: [],
   }
 }
@@ -248,11 +249,11 @@ function useSupportState() {
       }
     }
   }
-  async function submitCase(description: string, impact: string, productId?: string) {
-    if (isDemo) return createDraft(description, impact)
+  async function submitCase(description: string, impact: string, productId?: string, context: CaseContext = {}) {
+    if (isDemo) return createDraft(description, impact, context)
     const item = await writeCase(() => {
       if (!profileData) throw new SupportApiError('Sign in to create a support case.', 'UNAUTHENTICATED')
-      return supportApi.createCase(profileData.id, description, impact, productId)
+      return supportApi.createCase(profileData.id, description, impact, productId, context)
     }, true)
     return item.id
   }
@@ -262,7 +263,11 @@ function useSupportState() {
     setProfileData(item); setProfile(profileRecord(item))
   }
   async function updateCase(id: string, title: string, description: string) {
-    return writeCase(() => supportApi.updateCase(id, title, description))
+    return writeCase(async () => {
+      const saved = await supportApi.updateCase(id, title, description)
+      const existing = caseSnapshot.current.records.find(item => item.id === saved.id)
+      return { ...saved, caseType: existing?.caseType, productSerialNumber: existing?.productSerialNumber }
+    })
   }
   async function addCaseActivity(caseId: string, operation: () => Promise<CaseActivityCreated>) {
     const created = await mutate(operation)
@@ -291,13 +296,14 @@ function useSupportState() {
   const knowledgeReady = isDemo || phase === 'ready' || (signedOut && publicKnowledge === 'ready')
   function completeDemoSignIn() { setDemoSignedIn(true); setDemoSignIn(null) }
   function demoSignOut() { setAssistantOpen(false); setIssueOpen(false); setDemoSignedIn(false) }
-  function createDraft(description: string, impact: string) {
+  function createDraft(description: string, impact: string, context: CaseContext) {
     const id = `DRAFT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
     const now = new Date().toISOString()
     const draft: SupportCase = {
       id, title: description.split('\n')[0].slice(0, 100), status: 'draft', summary: description,
       nextStep: 'Not submitted: connect a support backend to send this draft.', owner: 'You - browser-tab draft',
       opened: now, updated: now, original: `${description}\n\nImpact: ${impact}`,
+      ...context,
       timeline: [{ title: 'Local draft prepared', body: 'No support request has been sent. This draft is kept only until this preview reloads.', date: now, author: 'You', kind: 'action' }],
     }
     setCases(items => [draft, ...items])

@@ -1,8 +1,12 @@
 export type CaseStatus = 'action' | 'progress' | 'resolved' | 'cancelled' | 'draft'
+export type CaseType = 1 | 2 | 3
+export type CaseContext = { caseType?: CaseType; productSerialNumber?: string }
+export const caseTypeLabels: Record<number, string> = { 1: 'Question', 2: 'Problem', 3: 'Request' }
 export type TimelineEntry = { title: string; body: string; date: string; author: string; kind: 'action' | 'message' }
 export type SupportCase = {
   id: string; title: string; status: CaseStatus; statusLabel?: string; statusNote?: string; summary: string; nextStep: string
   owner: string; opened: string; updated: string; target?: string; original: string; timeline: TimelineEntry[]; number?: string
+  caseType?: number; productSerialNumber?: string
 }
 export type Article = {
   id: string; title: string; category: 'equipment' | 'events' | 'account' | 'general'
