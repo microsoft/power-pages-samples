@@ -272,7 +272,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-9. React Native 0.74.5 (app template)
+9. React Native 0.88.1 (app template)
    https://github.com/facebook/react-native
 ================================================================================
 
@@ -303,7 +303,7 @@ SOFTWARE.
    https://github.com/gradle/gradle
 ================================================================================
 
-Copyright 2015-2021 the original authors.
+Copyright 2015 the original authors.
 
                                  Apache License
                            Version 2.0, January 2004

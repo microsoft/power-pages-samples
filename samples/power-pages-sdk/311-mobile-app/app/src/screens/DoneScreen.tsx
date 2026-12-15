@@ -42,11 +42,7 @@ export function DoneScreen({
         s.wrap,
         {paddingTop: insets.top + 24, paddingBottom: insets.bottom + 20},
       ]}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle="light-content" />
       <View style={s.center}>
         <Animated.View
           style={[s.halo, {transform: [{scale: pop}], opacity: pop}]}>

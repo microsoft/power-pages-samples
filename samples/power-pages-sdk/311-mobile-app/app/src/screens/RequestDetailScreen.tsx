@@ -106,11 +106,7 @@ export function RequestDetailScreen({
   if (!data) {
     return (
       <View style={[s.wrap, {paddingTop: insets.top + 70}]}>
-        <StatusBar
-          barStyle="dark-content"
-          backgroundColor="transparent"
-          translucent
-        />
+        <StatusBar barStyle="dark-content" />
         {error ? (
           <View style={{padding: 20}}>
             <ErrorNote text={error} onRetry={load} />
@@ -138,11 +134,7 @@ export function RequestDetailScreen({
 
   return (
     <View style={s.wrap}>
-      <StatusBar
-        barStyle={solid ? 'dark-content' : 'light-content'}
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle={solid ? 'dark-content' : 'light-content'} />
       <ScrollView
         scrollEventThrottle={32}
         onScroll={e =>
@@ -394,7 +386,7 @@ const s = StyleSheet.create({
   },
   backLight: {backgroundColor: colors.card},
   shade: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(15,39,66,0.18)',
   },
   banner: {alignItems: 'center', justifyContent: 'center'},

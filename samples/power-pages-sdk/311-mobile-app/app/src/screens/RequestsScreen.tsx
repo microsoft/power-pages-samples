@@ -155,11 +155,7 @@ export function RequestsScreen({
 
   return (
     <View style={s.wrap}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle="light-content" />
       <FlatList
         data={items ?? []}
         keyExtractor={r => r.spa311_servicerequestid}
@@ -231,7 +227,7 @@ export function RequestsScreen({
           ) : !items ? (
             !error ? (
               <ActivityIndicator style={{marginTop: 48}} color={colors.navy} />
-            ) : null
+            ) : undefined
           ) : (
             <View style={s.empty}>
               <View style={s.emptyIcon}>

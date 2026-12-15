@@ -172,11 +172,7 @@ export function NewRequestScreen({
     footer?: React.ReactNode,
   ) => (
     <View style={[s.wrap, {paddingTop: insets.top}]}>
-      <StatusBar
-        barStyle="dark-content"
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle="dark-content" />
       <TopBar onBack={back} step={step} steps={3} />
       <View style={s.head}>
         <Text style={type.label}>Step {step} of 3</Text>
